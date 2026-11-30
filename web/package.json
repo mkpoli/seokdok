@@ -14,7 +14,7 @@
     "preview": "vite preview",
     "test": "bun test src",
     "check:downloads": "bun scripts/check-downloads.mjs",
-    "deploy": "bun scripts/check-downloads.mjs && bun run build && bunx wrangler deploy && sh scripts/eumdok-site.sh && bunx wrangler deploy --config wrangler.eumdok.jsonc && bun scripts/check-downloads.mjs --live",
+    "deploy": "bun scripts/check-downloads.mjs && bun run build && bun run test && bunx wrangler deploy && sh scripts/eumdok-site.sh && bunx wrangler deploy --config wrangler.eumdok.jsonc && bun scripts/check-downloads.mjs --live",
     "release": "bash scripts/release.sh"
   },
   "devDependencies": {

@@ -491,6 +491,50 @@ fn sino_words_beat_run_on_verb_tails() {
 }
 
 #[test]
+fn raw_prefix_does_not_split_into_mid_word_verb() {
+    let e = engine();
+    for (input, bad) in [
+        ("선택하다", "선選다"),
+        ("확인하다", "확因하다"),
+        ("일본", "일見ㄴ"),
+        ("국민", "국推ㄴ"),
+        ("국가", "국去"),
+        ("회사", "회買"),
+        ("현대", "현及"),
+    ] {
+        let top5: Vec<String> = e.convert(input).into_iter().take(5).map(|c| c.text).collect();
+        assert!(!top5.iter().any(|t| t == bad), "{input}: unexpected {bad} in top 5: {top5:?}");
+    }
+    // Light verbs and auxiliary 되다 + helper verbs stay intact.
+    first(&[("로그인합니다", "로그인합니다"), ("빌드하면", "빌드하면"), ("진행되고있다", "進行되고有다")]);
+}
+
+#[test]
+fn gloss_nouns_do_not_fabricate_verbs() {
+    first(&[("시월", "十月"), ("주일", "駐日")]);
+    let e = engine();
+    for (input, bad) in [("실수", "履ㄹ수"), ("실수", "線ㄹ수"), ("실수", "鞋ㄹ수"), ("주일", "週ㄹ"), ("시월", "陽ㄹ"), ("도자", "巡자")] {
+        let cands: Vec<String> = e.convert(input).into_iter().map(|c| c.text).collect();
+        assert!(!cands.iter().any(|t| t == bad), "{input}: fabricated verb {bad} in {cands:?}");
+    }
+}
+
+#[test]
+fn attested_sino_words_beat_weak_verbs_and_short_splits() {
+    first(&[
+        ("실수하다", "失手하다"),
+        ("남자", "男子"),
+        ("적자", "赤字"),
+        ("미군", "美軍"),
+        ("여야", "與野"),
+        ("지대", "地帶"),
+        ("신고", "申告"),
+    ]);
+    // Common community verbs stay intact.
+    first(&[("가자", "去자"), ("보고", "見고"), ("가기", "去기"), ("사랑하다", "愛하다")]);
+}
+
+#[test]
 fn weak_gloss_synonyms_do_not_flood_top_candidates() {
     let e = engine();
     // Rare gloss synonyms of 기다 (+자) stay capped so other 기자 Sino homophones stay visible.

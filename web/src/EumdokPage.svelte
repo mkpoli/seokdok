@@ -3,7 +3,7 @@
   import { i18n, setLang, t, r, plain } from './lib/i18n.svelte.js'
   import { engine } from './lib/engine.svelte.js'
   import downloads from './lib/downloads.json'
-  import { builds } from './lib/builds.js'
+  import { builds, downloadUrl, releaseTag, releaseUrl } from './lib/builds.js'
   import { Composer, Learned } from '../pkg/seokdok.js'
   import { Ime } from './lib/ime.svelte.js'
   import { Picks, STORAGE_KEY } from './lib/learned.js'
@@ -141,7 +141,7 @@
             <div class="builds">
               {#each p.builds as b (b.file)}
                 <div class="build">
-                  <a class="btn dl" data-variant="primary" href="/downloads/{b.file}" download>
+                  <a class="btn dl" data-variant="primary" href={downloadUrl(downloads.version, b.file)} rel="noopener">
                     <span>{@html r(page.download)}{b.arch ? ` · ${b.arch}` : ''}</span>
                     <small>{mb(b.size)}</small>
                   </a>
@@ -159,6 +159,7 @@
     {/if}
     {#if files.ios}<p class="note">{@html r(page.apple)}</p>{/if}
     <p class="note">{@html r(page.keys)}</p>
+    <p class="note"><a href={releaseUrl(downloads.version)} rel="noopener">GitHub Releases ({releaseTag(downloads.version)})</a></p>
   </section>
 </main>
 

@@ -2,60 +2,60 @@
   "version": "0.1.0",
   "windows": {
     "file": "seokdok-0.1.0-x86_64-windows-setup.exe",
-    "size": 24881800
+    "size": 24850302
+  },
+  "windowsArm64": {
+    "file": "seokdok-0.1.0-arm64-windows-setup.exe",
+    "size": 25721494
   },
   "linux": {
     "file": "seokdok-0.1.0-x86_64-linux-fcitx5.tar.gz",
-    "size": 8473681
+    "size": 8479904
+  },
+  "linuxArm64": {
+    "file": "seokdok-0.1.0-aarch64-linux-fcitx5.tar.gz",
+    "size": 8336906
   },
   "android": {
     "file": "seokdok-0.1.0-android.apk",
-    "size": 17638032
+    "size": 17652772
   },
   "macos": {
     "file": "seokdok-0.1.0-macos.zip",
-    "size": 11371389
+    "size": 11381132
   },
   "ios": {
     "file": "seokdok-0.1.0-ios-unsigned.ipa",
-    "size": 8394833
+    "size": 8401209
   },
   "eumdok": {
     "windows": {
       "file": "eumdok-0.1.0-x86_64-windows-setup.exe",
-      "size": 24798612
-    },
-    "linux": {
-      "file": "eumdok-0.1.0-x86_64-linux-fcitx5.tar.gz",
-      "size": 8474965
-    },
-    "android": {
-      "file": "eumdok-0.1.0-android.apk",
-      "size": 17641840
-    },
-    "macos": {
-      "file": "eumdok-0.1.0-macos.zip",
-      "size": 11309492
-    },
-    "ios": {
-      "file": "eumdok-0.1.0-ios-unsigned.ipa",
-      "size": 8315530
+      "size": 24768206
     },
     "windowsArm64": {
       "file": "eumdok-0.1.0-arm64-windows-setup.exe",
-      "size": 25603256
+      "size": 25614943
+    },
+    "linux": {
+      "file": "eumdok-0.1.0-x86_64-linux-fcitx5.tar.gz",
+      "size": 8482045
     },
     "linuxArm64": {
       "file": "eumdok-0.1.0-aarch64-linux-fcitx5.tar.gz",
-      "size": 8328672
+      "size": 8337490
+    },
+    "android": {
+      "file": "eumdok-0.1.0-android.apk",
+      "size": 17672900
+    },
+    "macos": {
+      "file": "eumdok-0.1.0-macos.zip",
+      "size": 11318187
+    },
+    "ios": {
+      "file": "eumdok-0.1.0-ios-unsigned.ipa",
+      "size": 8321360
     }
-  },
-  "windowsArm64": {
-    "file": "seokdok-0.1.0-arm64-windows-setup.exe",
-    "size": 25707838
-  },
-  "linuxArm64": {
-    "file": "seokdok-0.1.0-aarch64-linux-fcitx5.tar.gz",
-    "size": 8326924
   }
 }

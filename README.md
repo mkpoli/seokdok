@@ -12,7 +12,7 @@ In 國漢文混用 mode only Sino-Korean words become Hanja: 선생님께서 공
 
 ## Install
 
-Downloads are on [seokdok.mkpo.li/#install](https://seokdok.mkpo.li/#install).
+Downloads are on [GitHub Releases](https://github.com/mkpoli/seokdok/releases/latest) and [seokdok.mkpo.li/#install](https://seokdok.mkpo.li/#install).
 
 - **Windows** (x64, Arm64): run the setup, then pick 釋讀 with Win+Space.
 - **Linux** (x86_64, aarch64): unpack the tarball and run `install.sh` (per user, no sudo), restart fcitx5 and add 釋讀 in fcitx5-configtool.
@@ -78,7 +78,7 @@ cargo test --workspace --exclude seokdok-tsf
 cd web && bun install && bun run build && bun test src
 ```
 
-`bun run build` builds the WASM package, packs the dictionaries and builds the site. `bun run deploy` publishes it to Cloudflare, and `bun run release` packages the x64 Windows and x86_64 Linux input methods of both products, adds the Android, macOS, iOS and Arm64 builds from the latest workflow runs on `main`, writes `web/src/lib/downloads.json`, and puts the files in `web/public/downloads/` (not committed).
+`bun run build` builds the WASM package, packs the dictionaries and builds the site. `bun run deploy` publishes it to Cloudflare, and `bun run release` packages the x64 Windows and x86_64 Linux input methods of both products, adds the Android, macOS, iOS and Arm64 builds from the latest workflow runs on `main`, writes `web/src/lib/downloads.json`, and stages the files with `SHA256SUMS.txt` in `target/release/v<version>/` (pass `--draft` or `--publish` to upload to GitHub Releases).
 
 ```sh
 uv run tools/extract_telegram.py <telegram-export-dir> data/private/telegram.jsonl

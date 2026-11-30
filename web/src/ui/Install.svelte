@@ -2,7 +2,7 @@
   import { reveal } from '../lib/reveal.js'
   import { t, r } from '../lib/i18n.svelte.js'
   import downloads from '../lib/downloads.json'
-  import { builds } from '../lib/builds.js'
+  import { builds, downloadUrl, releaseTag, releaseUrl } from '../lib/builds.js'
 
   const mb = (n) => `${(n / 1048576).toFixed(1)} MB`
   const platforms = [
@@ -73,7 +73,7 @@
         <div class="builds">
           {#each p.builds ?? [p] as b (b.file)}
             <div class="build">
-              <a class="btn dl" data-variant="primary" data-size="lg" href="/downloads/{b.file}" download>
+              <a class="btn dl" data-variant="primary" data-size="lg" href={downloadUrl(downloads.version, b.file)} rel="noopener">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" /></svg>
                 <span>{@html r(t().install.download)}{b.arch ? ` · ${b.arch}` : ''}</span>
                 <small>{mb(b.size)}</small>
@@ -106,6 +106,7 @@
   <div class="after" use:reveal={5}>
     <p class="keys">{@html r(t().install.keys)}</p>
     <p>{@html r(t().install.custom)} {@html r(t().install.note)}</p>
+    <p><a href={releaseUrl(downloads.version)} rel="noopener">GitHub Releases ({releaseTag(downloads.version)})</a></p>
   </div>
 </section>
 

@@ -1141,12 +1141,12 @@ impl Engine {
     fn cap_weak_synonyms(&self, edges: &mut [Edge]) {
         const WEAK_SYNONYM_CAP: usize = 2;
         const WEAK_OVERFLOW_COST: f32 = 2.0;
-        let mut groups: HashMap<(usize, usize, &str), Vec<(f32, usize)>> = HashMap::new();
+        let mut groups: HashMap<(usize, usize, &str), Vec<(f32, &str, usize)>> = HashMap::new();
         for (idx, e) in edges.iter().enumerate() {
             let Kind::Verb { entry, .. } = e.kind else { continue };
             let nat = &self.natives[entry as usize];
             if matches!(nat.source, Source::Gloss | Source::Japanese | Source::JapaneseWeak) {
-                groups.entry((e.start, e.end, nat.lemma.as_str())).or_default().push((e.cost, idx));
+                groups.entry((e.start, e.end, nat.lemma.as_str())).or_default().push((e.cost, nat.hanja.as_str(), idx));
             }
         }
         for mut list in groups.into_values() {
@@ -1154,8 +1154,16 @@ impl Engine {
                 continue;
             }
             list.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
-            for &(_, idx) in &list[WEAK_SYNONYM_CAP..] {
-                edges[idx].cost += WEAK_OVERFLOW_COST;
+            let mut kept: Vec<&str> = Vec::with_capacity(WEAK_SYNONYM_CAP);
+            for &(_, hanja, idx) in &list {
+                if kept.contains(&hanja) {
+                    continue;
+                }
+                if kept.len() < WEAK_SYNONYM_CAP {
+                    kept.push(hanja);
+                } else {
+                    edges[idx].cost += WEAK_OVERFLOW_COST;
+                }
             }
         }
     }

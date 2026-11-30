@@ -1523,10 +1523,11 @@ impl Engine {
         for (i, e) in edges.iter().enumerate() {
             by_start[e.start].push(i);
         }
-        let mut best: Vec<Vec<(f32, Vec<usize>)>> = vec![Vec::new(); n + 1];
-        best[0].push((0.0, Vec::new()));
+        // State 0: last edge is not a penalised Raw prefix; state 1: it is.
+        let mut best: Vec<[Vec<(f32, Vec<usize>)>; 2]> = vec![[Vec::new(), Vec::new()]; n + 1];
+        best[0][0].push((0.0, Vec::new()));
         for p in 0..n {
-            if best[p].is_empty() {
+            if best[p][0].is_empty() && best[p][1].is_empty() {
                 continue;
             }
             let here = std::mem::take(&mut best[p]);
@@ -1535,27 +1536,28 @@ impl Engine {
                 // A non-light verb does not start mid-word after an unknown Hangul
                 // fragment (선택하다 ≠ 선+選다, 일본 ≠ 일+見ㄴ).
                 let non_light_verb = matches!(e.kind, Kind::Verb { entry, .. } if !matches!(self.natives[entry as usize].lemma.as_str(), "하다" | "되다"));
-                for (c, path) in &here {
-                    let join = if non_light_verb
-                        && path.last().is_some_and(|&prev| {
-                            matches!(edges[prev].kind, Kind::Raw)
-                                && !matches!(compose(&comps[edges[prev].start..edges[prev].end]).as_str(), "꽤" | "꽤나")
-                        })
-                    {
-                        MID_WORD_COST
-                    } else {
-                        0.0
-                    };
-                    let mut np = path.clone();
-                    np.push(ei);
-                    best[e.end].push((c + e.cost + join, np));
+                let next_state = usize::from(
+                    matches!(e.kind, Kind::Raw)
+                        && !matches!(compose(&comps[e.start..e.end]).as_str(), "꽤" | "꽤나"),
+                );
+                for (state, paths) in here.iter().enumerate() {
+                    let join = if state == 1 && non_light_verb { MID_WORD_COST } else { 0.0 };
+                    for (c, path) in paths {
+                        let mut np = path.clone();
+                        np.push(ei);
+                        best[e.end][next_state].push((c + e.cost + join, np));
+                    }
                 }
-                best[e.end].sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
-                best[e.end].truncate(k);
+                best[e.end][next_state].sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+                best[e.end][next_state].truncate(k);
             }
             best[p] = here;
         }
-        std::mem::take(&mut best[n])
+        let [mut out, raw] = std::mem::take(&mut best[n]);
+        out.extend(raw);
+        out.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+        out.truncate(k);
+        out
     }
 
     /// The dictionary's written forms of an edge, then the other 末音添記

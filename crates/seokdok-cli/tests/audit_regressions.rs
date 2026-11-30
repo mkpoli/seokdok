@@ -444,3 +444,34 @@ fn sino_affixes_join_their_word() {
 fn a_listed_word_beats_a_prefix() {
     first(&[("재일한인", "在日韓人"), ("반모음", "半母音"), ("신주의", "新株의"), ("시장판", "市場판"), ("기지창", "基地廠"), ("무지방", "無脂肪")]);
 }
+
+#[test]
+fn sino_words_beat_run_on_verb_tails() {
+    first(&[
+        ("실수", "失手"),
+        ("밀수", "密輸"),
+        ("탈수", "脫水"),
+        ("발수", "發穗"),
+        ("필수", "必須"),
+        ("일수", "日守"),
+        ("인적", "人的"),
+        ("서기", "書記"),
+    ]);
+    let e = engine();
+    let rank = |input: &str, want: &str| e.convert(input).iter().position(|c| c.text == want);
+    for (input, sino, verb) in [
+        ("실수", "實數", "酸ㄹ수"),
+        ("실수", "實需", "酸ㄹ수"),
+        ("필수", "必需", "開ㄹ수"),
+        ("시기", "時機", "酸기"),
+        ("일기", "日記", "起기"),
+        ("인적", "人跡", "起ㄴ적"),
+    ] {
+        let s = rank(input, sino).unwrap_or_else(|| panic!("{input}: missing {sino}"));
+        if let Some(v) = rank(input, verb) {
+            assert!(s < v, "{input}: {sino} (#{s}) should lead {verb} (#{v})");
+        }
+    }
+    // Run-on -ㄹ수 still converts when no Sino-Korean word covers the token.
+    first(&[("볼수", "見ㄹ수"), ("먹을수", "食을수"), ("있을수", "有을수")]);
+}

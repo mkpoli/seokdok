@@ -533,3 +533,12 @@ fn attested_sino_words_beat_weak_verbs_and_short_splits() {
     // Common community verbs stay intact.
     first(&[("가자", "去자"), ("보고", "見고"), ("가기", "去기"), ("사랑하다", "愛하다")]);
 }
+
+#[test]
+fn weak_gloss_synonyms_do_not_flood_top_candidates() {
+    let e = engine();
+    // Rare gloss synonyms of 기다 (+자) stay capped so other 기자 Sino homophones stay visible.
+    let top5: Vec<String> = e.convert("기자").into_iter().take(5).map(|c| c.text).collect();
+    assert_eq!(top5[0], "記者");
+    assert!(top5.iter().any(|t| t == "箕子"), "기자 top 5 lost 箕子: {top5:?}");
+}

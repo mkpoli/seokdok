@@ -508,3 +508,13 @@ fn raw_prefix_does_not_split_into_mid_word_verb() {
     // Light verbs and auxiliary 되다 + helper verbs stay intact.
     first(&[("로그인합니다", "로그인합니다"), ("빌드하면", "빌드하면"), ("진행되고있다", "進行되고有다")]);
 }
+
+#[test]
+fn gloss_nouns_do_not_fabricate_verbs() {
+    first(&[("시월", "十月"), ("주일", "駐日")]);
+    let e = engine();
+    for (input, bad) in [("실수", "履ㄹ수"), ("실수", "線ㄹ수"), ("실수", "鞋ㄹ수"), ("주일", "週ㄹ"), ("시월", "陽ㄹ"), ("도자", "巡자")] {
+        let cands: Vec<String> = e.convert(input).into_iter().map(|c| c.text).collect();
+        assert!(!cands.iter().any(|t| t == bad), "{input}: fabricated verb {bad} in {cands:?}");
+    }
+}

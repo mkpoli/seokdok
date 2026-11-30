@@ -530,8 +530,8 @@ const WHOLE_NOUN_PENALTY: f32 = 2.5;
 const BOUND_MARGIN: f32 = 0.5;
 /// Endings that run on into a bound noun or conjunction, as the final morpheme's label.
 const TAIL_ENDINGS: &[&str] = &[
-    "듯", "는듯", "다란", "는거", "는건", "는것", "고는", "고도", "고만", "냐고", "지마", "지만요", "(으)ㄴ듯", "(으)ㄴ거",
-    "(으)ㄴ건", "(으)ㄴ것", "(으)ㄹ지도", "(으)ㄹ수도", "(으)ㄹ때", "(으)나", "(으)려나",
+    "듯", "는듯", "다란", "는거", "는건", "는것", "는게", "는걸", "고는", "고도", "고만", "냐고", "지마", "지만요", "(으)ㄴ듯", "(으)ㄴ거",
+    "(으)ㄴ건", "(으)ㄴ것", "(으)ㄴ게", "(으)ㄴ걸", "(으)ㄴ적", "(으)ㄹ게", "(으)ㄹ걸", "(으)ㄹ듯", "(으)ㄹ수", "(으)ㄹ지도", "(으)ㄹ수도", "(으)ㄹ때", "(으)나", "(으)려나",
     "듯요", "는듯요", "는것도", "는줄", "는지도", "긴한데", "긴하지만", "긴해요", "긴하네요", "긴합니다", "긴했는데", "긴했어요", "긴했지만", "는것은", "는것을", "는것이", "(으)ㄴ것은", "(으)ㄴ것을", "(으)ㄴ것이", "(으)ㄴ지도", "(으)ㄴ듯요", "(으)ㄹ듯요",
     "(으)ㄴ것도", "(으)ㄹ것도", "(으)ㄴ줄", "(으)ㄹ줄",
 ];
@@ -1266,25 +1266,70 @@ impl Engine {
         if n == 0 || crate::jamo::syllable_count(comps) > 3 {
             return;
         }
-        let word_cost = edges
+        let tail_particle = |particle: Option<u16>| {
+            particle.is_some_and(|pi| {
+                let p = &self.particles[pi as usize];
+                TAIL_ENDINGS.iter().any(|t| {
+                    let s = t.trim_start_matches("(으)");
+                    let mut suffix = Vec::new();
+                    let mut chars = s.chars();
+                    if let Some(first) = chars.next() {
+                        match first {
+                            'ㄴ' => suffix.push('\u{11AB}'),
+                            'ㄹ' => suffix.push('\u{11AF}'),
+                            _ => suffix.extend(decompose(&first.to_string())),
+                        }
+                        suffix.extend(decompose(chars.as_str()));
+                    }
+                    !suffix.is_empty() && (p.comps == suffix || (p.copular && p.comps.ends_with(&suffix)))
+                })
+            })
+        };
+        let mut word_max = f32::NEG_INFINITY;
+        for e in edges.iter().filter(|e| e.start == 0 && e.end == n) {
+            let is_word = match e.kind {
+                Kind::Nominal { entry, particle } => {
+                    let nat = &self.natives[entry as usize];
+                    !tail_particle(particle)
+                        && matches!(nat.source, Source::Community | Source::Corpus | Source::Editorial | Source::Eonhae | Source::KunAttested | Source::Suggested | Source::PlaceName)
+                        && matches!(nat.pos, Pos::Noun | Pos::Pron | Pos::Num | Pos::Adv)
+                }
+                Kind::Sino { entry, particle } => {
+                    !tail_particle(particle)
+                        && self.sinos.reading(entry as usize).chars().count() >= 2
+                        && self.sinos.cost(entry as usize) < 4.5
+                }
+                _ => false,
+            };
+            if is_word {
+                word_max = word_max.max(e.cost);
+            }
+        }
+        if !word_max.is_finite() {
+            return;
+        }
+        let min_tail = edges
             .iter()
             .filter(|e| e.start == 0 && e.end == n)
             .filter(|e| match e.kind {
-                Kind::Nominal { entry, .. } => {
-                    let nat = &self.natives[entry as usize];
-                    matches!(nat.source, Source::Community | Source::Corpus | Source::Editorial | Source::Eonhae | Source::KunAttested | Source::Suggested | Source::PlaceName) && matches!(nat.pos, Pos::Noun | Pos::Pron | Pos::Num | Pos::Adv)
+                Kind::Verb { ending, .. } if ending != BARE => {
+                    let label = ending_label(ending as usize);
+                    TAIL_ENDINGS.contains(&label.rsplit('+').next().unwrap_or(""))
                 }
-                Kind::Sino { entry, .. } => self.sinos.count(entry as usize) > 0,
                 _ => false,
             })
             .map(|e| e.cost)
             .fold(f32::INFINITY, f32::min);
+        if !min_tail.is_finite() {
+            return;
+        }
+        let bump = WHOLE_NOUN_PENALTY.max(word_max + 0.5 - min_tail);
         for e in edges.iter_mut().filter(|e| e.start == 0 && e.end == n) {
             if let Kind::Verb { ending, .. } = e.kind {
-                if ending != BARE && word_cost < e.cost + WHOLE_NOUN_PENALTY {
+                if ending != BARE {
                     let label = ending_label(ending as usize);
                     if TAIL_ENDINGS.contains(&label.rsplit('+').next().unwrap_or("")) {
-                        e.cost += WHOLE_NOUN_PENALTY;
+                        e.cost += bump;
                     }
                 }
             }
@@ -1421,30 +1466,44 @@ impl Engine {
     /// (작은, 남은, 마실 …) are left alone.
     fn prefer_whole_noun(&self, comps: &[char], edges: &mut [Edge]) {
         let n = comps.len();
-        if n == 0 || crate::jamo::syllable_count(comps) > 2 {
+        let syls = crate::jamo::syllable_count(comps);
+        if n == 0 || syls > 2 {
             return;
         }
         // The cheapest whole-token noun, and the cheapest that is not a bound noun.
-        let (mut noun_cost, mut lexical_cost) = (f32::INFINITY, f32::INFINITY);
+        let (mut noun_cost, mut lexical_cost, mut sino_cost) = (f32::INFINITY, f32::INFINITY, f32::INFINITY);
         for e in edges.iter().filter(|e| e.start == 0 && e.end == n) {
-            if let Kind::Nominal { entry, particle: None } = e.kind {
-                let nat = &self.natives[entry as usize];
-                if matches!(nat.source, Source::Community | Source::Corpus | Source::Editorial) && matches!(nat.pos, Pos::Noun | Pos::Pron | Pos::Num | Pos::Bound | Pos::Adv) {
-                    noun_cost = noun_cost.min(e.cost);
-                    if nat.pos != Pos::Bound {
-                        lexical_cost = lexical_cost.min(e.cost);
+            match e.kind {
+                Kind::Nominal { entry, particle: None } => {
+                    let nat = &self.natives[entry as usize];
+                    if matches!(nat.source, Source::Community | Source::Corpus | Source::Editorial) && matches!(nat.pos, Pos::Noun | Pos::Pron | Pos::Num | Pos::Bound | Pos::Adv) {
+                        noun_cost = noun_cost.min(e.cost);
+                        if nat.pos != Pos::Bound {
+                            lexical_cost = lexical_cost.min(e.cost);
+                        }
                     }
                 }
+                Kind::Sino { entry, particle: None }
+                    if syls == 2
+                        && self.sinos.cost(entry as usize) < 4.5
+                        && (self.sinos.count(entry as usize) >= SUFFIX_WORD_COUNT || self.sinos.cost(entry as usize) < 2.0) =>
+                {
+                    sino_cost = sino_cost.min(e.cost);
+                }
+                _ => {}
             }
         }
         for e in edges.iter_mut().filter(|e| e.start == 0 && e.end == n) {
             // Only where the penalty can change the outcome: a verb form far
             // cheaper than the noun (긴, 빈, 간) stays first.
             let penalise = match e.kind {
-                Kind::Verb { ending, .. } => {
+                Kind::Verb { entry, ending, .. } => {
                     ending != BARE
-                        && noun_cost < e.cost + WHOLE_NOUN_PENALTY
-                        && matches!(ending_label(ending as usize), "(으)ㄴ" | "(으)ㄹ" | "(으)ㅁ" | "아/어라" | "기" | "진" | "소" | "(으)니라")
+                        && ((noun_cost < e.cost + WHOLE_NOUN_PENALTY
+                            && matches!(ending_label(ending as usize), "(으)ㄴ" | "(으)ㄹ" | "(으)ㅁ" | "아/어라" | "기" | "진" | "소" | "(으)니라"))
+                            || (sino_cost < e.cost + WHOLE_NOUN_PENALTY
+                                && crate::jamo::syllable_count(&self.natives[entry as usize].stem) == 1
+                                && matches!(ending_label(ending as usize), "기" | "진" | "소")))
                 }
                 // A bound noun never opens a phrase on its own (거+의, 수+ㄹ):
                 // 거의 is the adverb 殆, 술 is 酒.

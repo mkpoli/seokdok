@@ -55,7 +55,7 @@ for pull requests):
 | `ANDROID_KEY_ALIAS` | key alias |
 
 The signed APK is the artifact `seokdok-release-apk`; `web/scripts/release.sh`
-downloads it into the site's downloads. Locally, `assembleRelease` reads the
+stages it for GitHub Releases. Locally, `assembleRelease` reads the
 same values from `SEOKDOK_KEYSTORE` (path), `SEOKDOK_KEYSTORE_PASSWORD` and
 `SEOKDOK_KEY_ALIAS`; without `SEOKDOK_KEYSTORE` it produces an unsigned APK that cannot be installed. Keep the keystore outside
 the repository and back it up: an update must be signed with the same key as

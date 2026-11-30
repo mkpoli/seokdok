@@ -2,7 +2,7 @@
   import { reveal } from '../lib/reveal.js'
   import { t, r } from '../lib/i18n.svelte.js'
   import downloads from '../lib/downloads.json'
-  import { builds } from '../lib/builds.js'
+  import { builds, downloadUrl, releaseTag, releaseUrl } from '../lib/builds.js'
 
   const mb = (n) => `${(n / 1048576).toFixed(1)} MB`
   const files = downloads.eumdok ?? {}
@@ -71,7 +71,7 @@
           <div class="builds">
             {#each p.builds as b (b.file)}
               <div class="build">
-                <a class="btn dl" data-variant="primary" href="/downloads/{b.file}" download>
+                <a class="btn dl" data-variant="primary" href={downloadUrl(downloads.version, b.file)} rel="noopener">
                   <span>{@html r(t().install.download)}{b.arch ? ` · ${b.arch}` : ''}</span>
                   <small>{mb(b.size)}</small>
                 </a>
@@ -88,6 +88,7 @@
     <p class="note" use:reveal={4}>{@html r(t().eumdok.soon)}</p>
   {/if}
   {#if files.ios}<p class="note apple" use:reveal={5}>{@html r(t().eumdok.apple)}</p>{/if}
+  <p class="note" use:reveal={5}><a href={releaseUrl(downloads.version)} rel="noopener">GitHub Releases ({releaseTag(downloads.version)})</a></p>
 </section>
 
 <style>

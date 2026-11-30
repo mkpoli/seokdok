@@ -1224,7 +1224,7 @@ impl Engine {
             let (mut used, mut own) = (false, false);
             for (q, items) in self.sino.prefixes(&root, 0) {
                 if q == root.len() && crate::jamo::syllable_count(&root) >= 2 {
-                    used |= items.iter().any(|&i| self.sinos.count(i as usize) >= SUFFIX_WORD_COUNT);
+                    used |= items.iter().any(|&i| self.sinos.cost(i as usize) < 4.5 && (self.sinos.count(i as usize) >= 10 || self.sinos.cost(i as usize) < 2.0));
                     own |= items.iter().any(|&i| same(self.sinos.hanja(i as usize)));
                 }
             }
@@ -1473,7 +1473,7 @@ impl Engine {
             return;
         }
         // The cheapest whole-token noun, and the cheapest that is not a bound noun.
-        let (mut noun_cost, mut lexical_cost, mut sino_cost) = (f32::INFINITY, f32::INFINITY, f32::INFINITY);
+        let (mut noun_cost, mut lexical_cost, mut sino_cost, mut any_sino_cost) = (f32::INFINITY, f32::INFINITY, f32::INFINITY, f32::INFINITY);
         for e in edges.iter().filter(|e| e.start == 0 && e.end == n) {
             match e.kind {
                 Kind::Nominal { entry, particle: None } => {
@@ -1485,12 +1485,11 @@ impl Engine {
                         }
                     }
                 }
-                Kind::Sino { entry, particle: None }
-                    if syls == 2
-                        && self.sinos.cost(entry as usize) < 4.5
-                        && (self.sinos.count(entry as usize) >= SUFFIX_WORD_COUNT || self.sinos.cost(entry as usize) < 2.0) =>
-                {
-                    sino_cost = sino_cost.min(e.cost);
+                Kind::Sino { entry, particle: None } if syls == 2 && self.sinos.cost(entry as usize) < 4.5 => {
+                    any_sino_cost = any_sino_cost.min(e.cost);
+                    if self.sinos.count(entry as usize) >= SUFFIX_WORD_COUNT || self.sinos.cost(entry as usize) < 2.0 {
+                        sino_cost = sino_cost.min(e.cost);
+                    }
                 }
                 _ => {}
             }
@@ -1500,12 +1499,17 @@ impl Engine {
             // cheaper than the noun (긴, 빈, 간) stays first.
             let penalise = match e.kind {
                 Kind::Verb { entry, ending, .. } => {
+                    let nat = &self.natives[entry as usize];
+                    let weak_verb = matches!(nat.source, Source::Suggested | Source::Gloss | Source::Japanese | Source::JapaneseWeak | Source::KunAttested | Source::Eonhae);
                     ending != BARE
                         && ((noun_cost < e.cost + WHOLE_NOUN_PENALTY
                             && matches!(ending_label(ending as usize), "(으)ㄴ" | "(으)ㄹ" | "(으)ㅁ" | "아/어라" | "기" | "진" | "소" | "(으)니라"))
                             || (sino_cost < e.cost + WHOLE_NOUN_PENALTY
-                                && crate::jamo::syllable_count(&self.natives[entry as usize].stem) == 1
-                                && matches!(ending_label(ending as usize), "기" | "진" | "소")))
+                                && crate::jamo::syllable_count(&nat.stem) == 1
+                                && matches!(ending_label(ending as usize), "기" | "진" | "소" | "자" | "군" | "대" | "단"))
+                            || (any_sino_cost < e.cost + WHOLE_NOUN_PENALTY
+                                && weak_verb
+                                && crate::jamo::syllable_count(&nat.stem) == 1))
                 }
                 // A bound noun never opens a phrase on its own (거+의, 수+ㄹ):
                 // 거의 is the adverb 殆, 술 is 酒.

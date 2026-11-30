@@ -2,6 +2,16 @@
 
 Changes that people typing or reading with 釋讀 can notice, by the date they reached `main`. The site follows `main`. Installers follow when they are next rebuilt, so a download can be behind the newest entry. Every commit is in `git log`.
 
+## 2026-11-30
+
+### Conversion
+- Attested Sino-Korean words rank ahead of run-on bound-noun verb tails (`-(으)ㄹ수`, `-(으)ㄹ듯`, `-(으)ㄴ적`) and weak-tier single-syllable verb splits: 실수 lists 失手, 實需, 實收, 實數 ahead of 酸ㄹ수; 밀수 gives 密輸; 탈수 gives 脫水; 남자 gives 男子; 실수하다 gives 失手하다.
+- Unknown Hangul prefixes no longer split into mid-word verbs (`선選다`, `확因하다`, `일見ㄴ`, `국推ㄴ`), while light verbs (`로그인합니다`) and auxiliary 되다 (`進行되고有다`) stay intact.
+- Rare gloss and Japanese-linked verb synonyms are capped to two distinct Hanja per span so they do not crowd out other homophones.
+
+### Dictionary
+- Single-character glosses ending in `ㄴ` or `ㄹ` no longer derive fabricated verbs from nouns (`履ㄹ수`, `線ㄹ수`, `鞋ㄹ수`, `週ㄹ`, `陽ㄹ`, `巡자`).
+
 ## 2026-11-09
 
 ### Conversion

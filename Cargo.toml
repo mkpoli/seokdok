@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/seokdok-core", "crates/seokdok-product", "crates/seokdok-cli", "crates/seokdok-session", "crates/seokdok-tsf", "crates/seokdok-ffi", "crates/seokdok-jni", "crates/seokdok-wasm"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 license = "MIT"
 authors = ["mkpoli <mkpoli@mkpo.li>"]

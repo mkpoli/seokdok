@@ -318,14 +318,14 @@ checksum = "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd"
 
 [[package]]
 name = "seokdok-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "seokdok-core",
 ]
 
 [[package]]
 name = "seokdok-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "regex",
  "serde",
@@ -335,7 +335,7 @@ dependencies = [
 
 [[package]]
 name = "seokdok-ffi"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "seokdok-core",
  "seokdok-product",
@@ -345,7 +345,7 @@ dependencies = [
 
 [[package]]
 name = "seokdok-jni"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "jni",
  "seokdok-ffi",
@@ -355,14 +355,14 @@ dependencies = [
 
 [[package]]
 name = "seokdok-product"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "seokdok-session"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "seokdok-core",
  "seokdok-product",
@@ -372,7 +372,7 @@ dependencies = [
 
 [[package]]
 name = "seokdok-tsf"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "embed-resource",
  "png",
@@ -387,7 +387,7 @@ dependencies = [
 
 [[package]]
 name = "seokdok-wasm"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "seokdok-core",
  "seokdok-session",

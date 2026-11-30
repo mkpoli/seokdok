@@ -78,7 +78,7 @@ cargo test --workspace --exclude seokdok-tsf
 cd web && bun install && bun run build && bun test src
 ```
 
-`bun run build` builds the WASM package, packs the dictionaries and builds the site. `bun run deploy` publishes it to Cloudflare, and `bun run release` packages the x64 Windows and x86_64 Linux input methods of both products, adds the Android, macOS, iOS and Arm64 builds from the latest workflow runs on `main`, writes `web/src/lib/downloads.json`, and stages the files with `SHA256SUMS.txt` in `target/release/v<version>/` (pass `--draft` or `--publish` to upload to GitHub Releases).
+`bun run build` builds the WASM package, packs the dictionaries and builds the site. `bun run deploy` publishes it to Cloudflare, and `bun run release` packages the x64 Windows and x86_64 Linux input methods of both products, adds the Android, macOS, iOS and Arm64 builds from the latest workflow runs on `main`, writes `web/src/lib/downloads.json`, and stages the files with `SHA256SUMS.txt` in `target/releases/v<version>/` (pass `--draft` or `--publish` to upload to GitHub Releases).
 
 ```sh
 uv run tools/extract_telegram.py <telegram-export-dir> data/private/telegram.jsonl

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Package the Windows and Linux input methods of both products (x64 here, Arm64
 # from CI), add their Android APKs and the macOS zip and iOS IPA, and stage them
-# with SHA256SUMS.txt in target/release/v<version>/ for GitHub Releases;
+# with SHA256SUMS.txt in target/releases/v<version>/ for GitHub Releases;
 # web/src/lib/downloads.json records names and sizes for the sites.
 #
 # Usage: web/scripts/release.sh [--draft|--publish]
@@ -23,6 +23,7 @@
 # successful push run of those workflows on main.
 set -euo pipefail
 
+[ $# -le 1 ] || { echo "usage: $0 [--draft|--publish]" >&2; exit 2; }
 mode=""
 case "${1:-}" in
   "") ;;
@@ -33,6 +34,7 @@ esac
 
 web="$(cd "$(dirname "$0")/.." && pwd)"
 root="$(cd "$web/.." && pwd)"
+cd "$root"
 version=$(cargo metadata --no-deps --format-version 1 --manifest-path "$root/Cargo.toml" | jq -r '.packages[] | select(.name=="seokdok-ffi") | .version')
 tag="v${version}"
 
@@ -152,8 +154,8 @@ for f in "$winarm" "$linuxarm" "$ewinarm" "$elinuxarm"; do
   [ -f "$arm/$f" ] || { echo "no $f in the Arm64 artifacts" >&2; exit 1; }
 done
 
-out="$root/target/release/$tag"
-rm -rf "$out"
+out="$root/target/releases/$tag"
+rm -rf "$out" "$web/public/downloads"
 mkdir -p "$out"
 cp "$win_src" "$out/$win"
 cp "$ewin_src" "$out/$ewin"
@@ -167,7 +169,8 @@ cp "$emac" "$out/$emacos"
 cp "$eipa" "$out/$eios"
 cp "$arm/$winarm" "$arm/$linuxarm" "$arm/$ewinarm" "$arm/$elinuxarm" "$out/"
 
-(cd "$out" && LC_ALL=C sha256sum * > SHA256SUMS.txt)
+(cd "$out" && LC_ALL=C sha256sum *) >"$tmp_root/SHA256SUMS.txt"
+mv "$tmp_root/SHA256SUMS.txt" "$out/SHA256SUMS.txt"
 
 size() { stat -c %s "$out/$1"; }
 jq -n --arg v "$version" \
@@ -206,9 +209,17 @@ echo "Staged $(ls -1 "$out" | wc -l) files in $out"
 
 if [ -n "$mode" ]; then
   if gh release view "$tag" >/dev/null 2>&1; then
+    is_draft=$(gh release view "$tag" --json isDraft -q .isDraft)
+    if [ "$mode" = draft ] && [ "$is_draft" = "false" ]; then
+      echo "release $tag is already published; pass --publish to update it" >&2
+      exit 1
+    fi
     gh release upload "$tag" "$out"/* --clobber
+    if [ "$mode" = publish ] && [ "$is_draft" = "true" ]; then
+      gh release edit "$tag" --draft=false
+    fi
   else
-    flags=(--title "Seokdok $tag" --target main)
+    flags=(--title "Seokdok 釋讀 $tag" --target main --generate-notes)
     [ "$mode" = draft ] && flags+=(--draft)
     gh release create "$tag" "$out"/* "${flags[@]}"
   fi

@@ -1,1 +1,2 @@
 /eumdok https://eumdok.mkpo.li/ 301
+/downloads/* https://github.com/mkpoli/seokdok/releases/latest/download/:splat 302

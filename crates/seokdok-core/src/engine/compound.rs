@@ -77,7 +77,7 @@ impl Engine {
                 n.pos == Pos::Noun || (n.pos == Pos::Det && COMPOUND_DETERMINERS.contains(&n.lemma.as_str()))
             }
             Kind::Sino { .. } => true,
-            Kind::Raw => {
+            Kind::Raw { .. } => {
                 let particle = self.particle_trie.prefixes(comps, e.start).iter().any(|(r, _)| *r == e.end);
                 !particle
                     && edges.iter().any(|x| {

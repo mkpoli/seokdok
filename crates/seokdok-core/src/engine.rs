@@ -254,7 +254,9 @@ impl<T> Trie<T> {
 
 #[derive(Clone, Debug)]
 enum Kind {
-    Raw,
+    /// Hangul left unconverted: `unknown` is true for unknown fragments and
+    /// false for known words intentionally kept in Hangul (loanwords, auxiliary 되다, lone particles).
+    Raw { unknown: bool },
     Sino { entry: u32, particle: Option<u16> },
     Nominal { entry: u32, particle: Option<u16> },
     Verb { entry: u32, allo: u16, ending: u16 },
@@ -912,11 +914,11 @@ impl Engine {
             while !boundary(e) {
                 e += 1;
             }
-            edges.push(Edge { start: s, end: e, cost: RAW_COST, kind: Kind::Raw });
+            edges.push(Edge { start: s, end: e, cost: RAW_COST, kind: Kind::Raw { unknown: true } });
             // The whole run left in Hangul, cheaper than syllable by syllable.
             if s == 0 && crate::jamo::syllable_count(comps) >= 2 {
                 let k = crate::jamo::syllable_count(comps) as f32;
-                edges.push(Edge { start: 0, end: n, cost: RAW_COST + 2.5 * (k - 1.0), kind: Kind::Raw });
+                edges.push(Edge { start: 0, end: n, cost: RAW_COST + 2.5 * (k - 1.0), kind: Kind::Raw { unknown: true } });
             }
             // An unknown word left in Hangul, followed by a particle (따름+이니라).
             if s == 0 {
@@ -934,7 +936,7 @@ impl Engine {
                         let lone_copula = crate::jamo::syllable_count(&comps[..q]) == 1 && pis.iter().all(|&pi| self.particles[pi as usize].full_copula());
                         if ok {
                             let k = crate::jamo::syllable_count(&comps[..q]) as f32;
-                            edges.push(Edge { start: 0, end: n, cost: RAW_COST + 2.5 * (k - 1.0) + 0.4 + if lone_copula { 2.5 } else { 0.0 }, kind: Kind::Raw });
+                            edges.push(Edge { start: 0, end: n, cost: RAW_COST + 2.5 * (k - 1.0) + 0.4 + if lone_copula { 2.5 } else { 0.0 }, kind: Kind::Raw { unknown: true } });
                         }
                     }
                 }
@@ -1180,7 +1182,7 @@ impl Engine {
         for e in edges.iter_mut() {
             if let Kind::Nominal { entry, .. } = e.kind {
                 if !(e.start == 0 && e.end == n) && self.loans.contains(&self.natives[entry as usize].lemma) {
-                    e.kind = Kind::Raw;
+                    e.kind = Kind::Raw { unknown: false };
                 }
             }
         }
@@ -1198,7 +1200,7 @@ impl Engine {
             if let Kind::Verb { entry, .. } = e.kind {
                 if self.natives[entry as usize].lemma == "되다" {
                     if !hangul.iter().any(|h| h.start == e.start && h.end == e.end) {
-                        hangul.push(Edge { start: e.start, end: e.end, cost: e.cost, kind: Kind::Raw });
+                        hangul.push(Edge { start: e.start, end: e.end, cost: e.cost, kind: Kind::Raw { unknown: false } });
                     }
                     e.cost += 1.0;
                 }
@@ -1384,7 +1386,7 @@ impl Engine {
         }
         let alone = self.particle_trie.prefixes(comps, 0).into_iter().any(|(r, pis)| r == n && pis.iter().any(|&pi| is_l(self.particles[pi as usize].comps[0])));
         if alone && !HOMOGRAPH_PARTICLES.contains(&compose(comps).as_str()) {
-            edges.push(Edge { start: 0, end: n, cost: ALONE_COST, kind: Kind::Raw });
+            edges.push(Edge { start: 0, end: n, cost: ALONE_COST, kind: Kind::Raw { unknown: false } });
         }
     }
 
@@ -1436,13 +1438,13 @@ impl Engine {
                 continue;
             }
             if q == n {
-                edges.push(Edge { start: 0, end: n, cost: LOAN_COST, kind: Kind::Raw });
+                edges.push(Edge { start: 0, end: n, cost: LOAN_COST, kind: Kind::Raw { unknown: false } });
                 whole = true;
                 continue;
             }
             // 로그인합니다, 빌드하면: the loanword with the light verb 하다 after it.
             if comps[q] == '\u{1112}' && matches!(comps.get(q + 1), Some('\u{1161}' | '\u{1162}')) {
-                edges.push(Edge { start: 0, end: q, cost: LOAN_COST, kind: Kind::Raw });
+                edges.push(Edge { start: 0, end: q, cost: LOAN_COST, kind: Kind::Raw { unknown: false } });
             }
             for (r, pis) in self.particle_trie.prefixes(comps, q) {
                 let ok = r == n && pis.iter().any(|&pi| {
@@ -1450,7 +1452,7 @@ impl Engine {
                     allowed(p.cond, comps[q - 1], false) && is_l(p.comps[0])
                 });
                 if ok {
-                    edges.push(Edge { start: 0, end: n, cost: LOAN_COST + 0.2, kind: Kind::Raw });
+                    edges.push(Edge { start: 0, end: n, cost: LOAN_COST + 0.2, kind: Kind::Raw { unknown: false } });
                     whole = true;
                 }
             }
@@ -1537,7 +1539,7 @@ impl Engine {
                 // fragment (선택하다 ≠ 선+選다, 일본 ≠ 일+見ㄴ).
                 let non_light_verb = matches!(e.kind, Kind::Verb { entry, .. } if !matches!(self.natives[entry as usize].lemma.as_str(), "하다" | "되다"));
                 let next_state = usize::from(
-                    matches!(e.kind, Kind::Raw)
+                    matches!(e.kind, Kind::Raw { unknown: true })
                         && !matches!(compose(&comps[e.start..e.end]).as_str(), "꽤" | "꽤나"),
                 );
                 for (state, paths) in here.iter().enumerate() {
@@ -1585,7 +1587,7 @@ impl Engine {
         let slice = &comps[e.start..e.end];
         let raw = || Candidate { text: compose(slice), note: String::new() };
         match &e.kind {
-            Kind::Raw => vec![raw()],
+            Kind::Raw { .. } => vec![raw()],
             Kind::Sino { entry, particle } => {
                 let (hanja, reading) = (self.sinos.hanja(*entry as usize), self.sinos.reading(*entry as usize));
                 let mut t = hanja.to_string();
@@ -2033,11 +2035,11 @@ impl Engine {
         push(Candidate { text: run.to_string(), note: "한글".into() }, &mut whole);
 
         let best_cost = paths.first().map_or(f32::INFINITY, |(c, _)| *c);
-        let cost = paths.first().filter(|(_, path)| path.iter().any(|&ei| !matches!(edges[ei].kind, Kind::Raw))).map(|(c, _)| *c);
-        let covered = paths.first().is_some_and(|(_, path)| path.iter().all(|&ei| !matches!(edges[ei].kind, Kind::Raw)));
+        let cost = paths.first().filter(|(_, path)| path.iter().any(|&ei| !matches!(edges[ei].kind, Kind::Raw { .. }))).map(|(c, _)| *c);
+        let covered = paths.first().is_some_and(|(_, path)| path.iter().all(|&ei| !matches!(edges[ei].kind, Kind::Raw { .. })));
         let attested = paths.first().is_some_and(|(_, path)| {
             path.iter().all(|&ei| match &edges[ei].kind {
-                Kind::Raw => false,
+                Kind::Raw { .. } => false,
                 Kind::Sino { entry, .. } => self.sinos.entries[*entry as usize].count >= ATTESTED,
                 Kind::Nominal { entry, .. } | Kind::Verb { entry, .. } => self.natives[*entry as usize].count >= ATTESTED,
             })

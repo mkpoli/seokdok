@@ -489,3 +489,18 @@ fn sino_words_beat_run_on_verb_tails() {
     ]);
     offers(&[("한거", "爲ㄴ거")]);
 }
+
+#[test]
+fn attested_sino_words_beat_weak_verbs_and_short_splits() {
+    first(&[
+        ("실수하다", "失手하다"),
+        ("남자", "男子"),
+        ("적자", "赤字"),
+        ("미군", "美軍"),
+        ("여야", "與野"),
+        ("지대", "地帶"),
+        ("신고", "申告"),
+    ]);
+    // Common community verbs stay intact.
+    first(&[("가자", "去자"), ("보고", "見고"), ("가기", "去기"), ("사랑하다", "愛하다")]);
+}

@@ -108,8 +108,8 @@ def build_community():
 
 D_IRR = {"들을": "듣", "걸을": "걷", "물을": "묻", "실을": "싣", "깨달을": "깨닫", "일컬을": "일컫"}
 # Spurious vowel-stem homographs (dialect/archaic/copula) that must not be
-# derived by stripping ㄹ from a 1-syllable gloss like 밀/돌/말/일/칼.
-NEVER_GLOSS_VERBS = {"미다", "도다", "마다", "이다", "카다", "시다"}
+# derived by stripping ㄹ from a gloss like 밀/돌/말/일/칼/실/주일.
+NEVER_GLOSS_VERBS = {"미다", "도다", "마다", "이다", "카다", "시다", "주이다"}
 
 
 def gloss_lemmas(word, lex):
@@ -145,8 +145,6 @@ def gloss_lemmas(word, lex):
                 out.append((b, vpos(b)))
                 return out
     if t == T_RIEUL:
-        if len(word) >= 2 and is_noun(word):
-            return [(word, "noun")]
         vowel_stem = word[:-1] + make(l, v, 0) + "다"
         l_stem = word + "다"
         cands = []
@@ -154,7 +152,7 @@ def gloss_lemmas(word, lex):
             cands.append(vowel_stem)
         if has(l_stem):
             cands.append(l_stem)
-        if not cands:
+        if not cands and not is_noun(word):
             # Unverified: multi-syllable ㄹ adnominals are mostly vowel stems.
             cands = [vowel_stem] if len(word) >= 2 else []
         out.extend((w, vpos(w)) for w in cands)

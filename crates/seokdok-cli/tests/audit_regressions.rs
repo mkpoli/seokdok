@@ -491,6 +491,25 @@ fn sino_words_beat_run_on_verb_tails() {
 }
 
 #[test]
+fn raw_prefix_does_not_split_into_mid_word_verb() {
+    let e = engine();
+    for (input, bad) in [
+        ("선택하다", "선選다"),
+        ("확인하다", "확因하다"),
+        ("일본", "일見ㄴ"),
+        ("국민", "국推ㄴ"),
+        ("국가", "국去"),
+        ("회사", "회買"),
+        ("현대", "현及"),
+    ] {
+        let top5: Vec<String> = e.convert(input).into_iter().take(5).map(|c| c.text).collect();
+        assert!(!top5.iter().any(|t| t == bad), "{input}: unexpected {bad} in top 5: {top5:?}");
+    }
+    // Light verbs and auxiliary 되다 + helper verbs stay intact.
+    first(&[("로그인합니다", "로그인합니다"), ("빌드하면", "빌드하면"), ("진행되고있다", "進行되고有다")]);
+}
+
+#[test]
 fn gloss_nouns_do_not_fabricate_verbs() {
     first(&[("시월", "十月"), ("주일", "駐日")]);
     let e = engine();

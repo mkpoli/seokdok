@@ -107,6 +107,9 @@ def build_community():
 # -------------------------------------------------------------------- gloss
 
 D_IRR = {"들을": "듣", "걸을": "걷", "물을": "묻", "실을": "싣", "깨달을": "깨닫", "일컬을": "일컫"}
+# Spurious vowel-stem homographs (dialect/archaic/copula) that must not be
+# derived by stripping ㄹ from a 1-syllable gloss like 밀/돌/말/일/칼.
+NEVER_GLOSS_VERBS = {"미다", "도다", "마다", "이다", "카다", "시다"}
 
 
 def gloss_lemmas(word, lex):
@@ -114,7 +117,8 @@ def gloss_lemmas(word, lex):
     out = []
     if not word or not all(syl(c) for c in word):
         return out
-    has = lambda w: w in lex
+    has = lambda w: bool(lex.get(w, set()) & {"verb", "adj"})
+    is_noun = lambda w: bool(lex.get(w, set()) & {"noun"})
     vpos = lambda w: ("adj" if "adj" in lex.get(w, ()) and "verb" not in lex.get(w, ()) else "verb")
     last = word[-1]
     l, v, t = parts(last)
@@ -132,8 +136,6 @@ def gloss_lemmas(word, lex):
         lem = stem + "다"
         if has(lem) or len(stem) >= 1:
             return [(lem, vpos(lem))]
-    if t == 0 and word.endswith("울") is False:
-        pass
     if word.endswith("울") and len(word) >= 2:
         # 아름다울 → 아름답다 (ㅂ irregular)
         pl, pv, pt = parts(word[-2])
@@ -143,17 +145,23 @@ def gloss_lemmas(word, lex):
                 out.append((b, vpos(b)))
                 return out
     if t == T_RIEUL:
+        if len(word) >= 2 and is_noun(word):
+            return [(word, "noun")]
         vowel_stem = word[:-1] + make(l, v, 0) + "다"
         l_stem = word + "다"
-        cands = [w for w in (vowel_stem, l_stem) if has(w)]
+        cands = []
+        if has(vowel_stem) and vowel_stem not in NEVER_GLOSS_VERBS and not (is_noun(word) and vpos(vowel_stem) == "adj"):
+            cands.append(vowel_stem)
+        if has(l_stem):
+            cands.append(l_stem)
         if not cands:
             # Unverified: multi-syllable ㄹ adnominals are mostly vowel stems.
             cands = [vowel_stem] if len(word) >= 2 else []
         out.extend((w, vpos(w)) for w in cands)
-        if word in lex and lex[word] & {"noun"}:
+        if is_noun(word):
             out.append((word, "noun"))
         return out
-    if t == T_NIEUN and len(word) >= 1 and (word[:-1] + make(l, v, 0) + "다") in lex:
+    if t == T_NIEUN and not is_noun(word) and len(word) >= 1 and has(word[:-1] + make(l, v, 0) + "다"):
         lem = word[:-1] + make(l, v, 0) + "다"
         return [(lem, vpos(lem))]
     # Otherwise a noun (or other nominal).

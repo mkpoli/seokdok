@@ -489,3 +489,13 @@ fn sino_words_beat_run_on_verb_tails() {
     ]);
     offers(&[("한거", "爲ㄴ거")]);
 }
+
+#[test]
+fn gloss_nouns_do_not_fabricate_verbs() {
+    first(&[("시월", "十月"), ("주일", "駐日")]);
+    let e = engine();
+    for (input, bad) in [("실수", "履ㄹ수"), ("실수", "線ㄹ수"), ("실수", "鞋ㄹ수"), ("주일", "週ㄹ"), ("시월", "陽ㄹ"), ("도자", "巡자")] {
+        let cands: Vec<String> = e.convert(input).into_iter().map(|c| c.text).collect();
+        assert!(!cands.iter().any(|t| t == bad), "{input}: fabricated verb {bad} in {cands:?}");
+    }
+}

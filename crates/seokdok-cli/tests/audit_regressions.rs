@@ -489,3 +489,22 @@ fn sino_words_beat_run_on_verb_tails() {
     ]);
     offers(&[("한거", "爲ㄴ거")]);
 }
+
+#[test]
+fn raw_prefix_does_not_split_into_mid_word_verb() {
+    let e = engine();
+    for (input, bad) in [
+        ("선택하다", "선選다"),
+        ("확인하다", "확因하다"),
+        ("일본", "일見ㄴ"),
+        ("국민", "국推ㄴ"),
+        ("국가", "국去"),
+        ("회사", "회買"),
+        ("현대", "현及"),
+    ] {
+        let top5: Vec<String> = e.convert(input).into_iter().take(5).map(|c| c.text).collect();
+        assert!(!top5.iter().any(|t| t == bad), "{input}: unexpected {bad} in top 5: {top5:?}");
+    }
+    // Light verbs after a loanword or unknown prefix stay intact.
+    first(&[("로그인합니다", "로그인합니다"), ("빌드하면", "빌드하면")]);
+}

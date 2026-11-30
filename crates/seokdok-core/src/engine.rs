@@ -1532,10 +1532,23 @@ impl Engine {
             let here = std::mem::take(&mut best[p]);
             for &ei in &by_start[p] {
                 let e = &edges[ei];
+                // A non-light verb does not start mid-word after an unknown Hangul
+                // fragment (선택하다 ≠ 선+選다, 일본 ≠ 일+見ㄴ).
+                let non_light_verb = matches!(e.kind, Kind::Verb { entry, .. } if !matches!(self.natives[entry as usize].lemma.as_str(), "하다" | "되다"));
                 for (c, path) in &here {
+                    let join = if non_light_verb
+                        && path.last().is_some_and(|&prev| {
+                            matches!(edges[prev].kind, Kind::Raw)
+                                && !matches!(compose(&comps[edges[prev].start..edges[prev].end]).as_str(), "꽤" | "꽤나")
+                        })
+                    {
+                        MID_WORD_COST
+                    } else {
+                        0.0
+                    };
                     let mut np = path.clone();
                     np.push(ei);
-                    best[e.end].push((c + e.cost, np));
+                    best[e.end].push((c + e.cost + join, np));
                 }
                 best[e.end].sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
                 best[e.end].truncate(k);

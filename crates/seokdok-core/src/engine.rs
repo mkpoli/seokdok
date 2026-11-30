@@ -1129,7 +1129,35 @@ impl Engine {
         self.keep_ending_jido(comps, &mut edges);
         self.prefer_editorial_word(comps, &mut edges);
         self.prefer_word_over_tail(comps, &mut edges);
+        self.cap_weak_synonyms(&mut edges);
         edges
+    }
+
+    /// Rare gloss/Japanese synonyms of one lemma on the same span (`介ㄴ`, `渠ㄴ`,
+    /// `德ㄴ`, `甫ㄴ`, `俺ㄴ` for `큰`) can fill `kbest`'s window and crowd out
+    /// distinct homophones or segmentations. Keep the cheapest two weak-tier
+    /// rows per `(start, end, lemma)` at their original cost and push the rest
+    /// behind other readings.
+    fn cap_weak_synonyms(&self, edges: &mut [Edge]) {
+        const WEAK_SYNONYM_CAP: usize = 2;
+        const WEAK_OVERFLOW_COST: f32 = 2.0;
+        let mut groups: HashMap<(usize, usize, &str), Vec<(f32, usize)>> = HashMap::new();
+        for (idx, e) in edges.iter().enumerate() {
+            let Kind::Verb { entry, .. } = e.kind else { continue };
+            let nat = &self.natives[entry as usize];
+            if matches!(nat.source, Source::Gloss | Source::Japanese | Source::JapaneseWeak) {
+                groups.entry((e.start, e.end, nat.lemma.as_str())).or_default().push((e.cost, idx));
+            }
+        }
+        for mut list in groups.into_values() {
+            if list.len() <= WEAK_SYNONYM_CAP {
+                continue;
+            }
+            list.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+            for &(_, idx) in &list[WEAK_SYNONYM_CAP..] {
+                edges[idx].cost += WEAK_OVERFLOW_COST;
+            }
+        }
     }
 
     /// A verb form whose connective ending leads straight into a helper verb

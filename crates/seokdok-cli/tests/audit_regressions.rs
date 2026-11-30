@@ -489,3 +489,12 @@ fn sino_words_beat_run_on_verb_tails() {
     ]);
     offers(&[("한거", "爲ㄴ거")]);
 }
+
+#[test]
+fn weak_gloss_synonyms_do_not_flood_top_candidates() {
+    let e = engine();
+    // Rare gloss synonyms of 기다 (+자) stay capped so other 기자 Sino homophones stay visible.
+    let top5: Vec<String> = e.convert("기자").into_iter().take(5).map(|c| c.text).collect();
+    assert_eq!(top5[0], "記者");
+    assert!(top5.iter().any(|t| t == "箕子"), "기자 top 5 lost 箕子: {top5:?}");
+}

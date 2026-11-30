@@ -472,6 +472,20 @@ fn sino_words_beat_run_on_verb_tails() {
             assert!(s < v, "{input}: {sino} (#{s}) should lead {verb} (#{v})");
         }
     }
-    // Run-on -ㄹ수 still converts when no Sino-Korean word covers the token.
-    first(&[("볼수", "見ㄹ수"), ("먹을수", "食을수"), ("있을수", "有을수")]);
+    // Run-on verb forms and common inflected verbs stay intact when no real Sino-Korean word wins.
+    first(&[
+        ("볼수", "見ㄹ수"),
+        ("먹을수", "食을수"),
+        ("있을수", "有을수"),
+        ("가나", "去나"),
+        ("보나", "見나"),
+        ("가려나", "去려나"),
+        ("보려나", "見려나"),
+        ("보인듯", "見인듯"),
+        ("한거", "한거"),
+        ("가기", "去기"),
+        ("가질", "持질"),
+        ("마신", "飮ㄴ"),
+    ]);
+    offers(&[("한거", "爲ㄴ거")]);
 }

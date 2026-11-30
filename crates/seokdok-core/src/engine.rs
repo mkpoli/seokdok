@@ -1266,24 +1266,39 @@ impl Engine {
         if n == 0 || crate::jamo::syllable_count(comps) > 3 {
             return;
         }
+        let tail_particle = |particle: Option<u16>| {
+            particle.is_some_and(|pi| {
+                let p = &self.particles[pi as usize];
+                TAIL_ENDINGS.iter().any(|t| {
+                    let s = t.trim_start_matches("(으)");
+                    let mut suffix = Vec::new();
+                    let mut chars = s.chars();
+                    if let Some(first) = chars.next() {
+                        match first {
+                            'ㄴ' => suffix.push('\u{11AB}'),
+                            'ㄹ' => suffix.push('\u{11AF}'),
+                            _ => suffix.extend(decompose(&first.to_string())),
+                        }
+                        suffix.extend(decompose(chars.as_str()));
+                    }
+                    !suffix.is_empty() && (p.comps == suffix || (p.copular && p.comps.ends_with(&suffix)))
+                })
+            })
+        };
         let mut word_max = f32::NEG_INFINITY;
         for e in edges.iter().filter(|e| e.start == 0 && e.end == n) {
             let is_word = match e.kind {
                 Kind::Nominal { entry, particle } => {
                     let nat = &self.natives[entry as usize];
-                    let tail_particle = particle.is_some_and(|pi| {
-                        let p = &self.particles[pi as usize];
-                        if !p.copular {
-                            return false;
-                        }
-                        let surface = compose(&p.comps);
-                        TAIL_ENDINGS.iter().any(|t| surface.ends_with(t.trim_start_matches("(으)")))
-                    });
-                    !tail_particle
+                    !tail_particle(particle)
                         && matches!(nat.source, Source::Community | Source::Corpus | Source::Editorial | Source::Eonhae | Source::KunAttested | Source::Suggested | Source::PlaceName)
                         && matches!(nat.pos, Pos::Noun | Pos::Pron | Pos::Num | Pos::Adv)
                 }
-                Kind::Sino { entry, .. } => self.sinos.count(entry as usize) > 0 || self.sinos.cost(entry as usize) < 4.5,
+                Kind::Sino { entry, particle } => {
+                    !tail_particle(particle)
+                        && self.sinos.reading(entry as usize).chars().count() >= 2
+                        && self.sinos.cost(entry as usize) < 4.5
+                }
                 _ => false,
             };
             if is_word {
@@ -1451,11 +1466,11 @@ impl Engine {
     /// (작은, 남은, 마실 …) are left alone.
     fn prefer_whole_noun(&self, comps: &[char], edges: &mut [Edge]) {
         let n = comps.len();
-        if n == 0 || crate::jamo::syllable_count(comps) > 2 {
+        let syls = crate::jamo::syllable_count(comps);
+        if n == 0 || syls > 2 {
             return;
         }
         // The cheapest whole-token noun, and the cheapest that is not a bound noun.
-        let syls = crate::jamo::syllable_count(comps);
         let (mut noun_cost, mut lexical_cost, mut sino_cost) = (f32::INFINITY, f32::INFINITY, f32::INFINITY);
         for e in edges.iter().filter(|e| e.start == 0 && e.end == n) {
             match e.kind {
@@ -1468,7 +1483,11 @@ impl Engine {
                         }
                     }
                 }
-                Kind::Sino { entry, particle: None } if syls == 2 && (self.sinos.count(entry as usize) > 0 || self.sinos.cost(entry as usize) < 4.5) => {
+                Kind::Sino { entry, particle: None }
+                    if syls == 2
+                        && self.sinos.cost(entry as usize) < 4.5
+                        && (self.sinos.count(entry as usize) >= SUFFIX_WORD_COUNT || self.sinos.cost(entry as usize) < 2.0) =>
+                {
                     sino_cost = sino_cost.min(e.cost);
                 }
                 _ => {}
@@ -1480,9 +1499,11 @@ impl Engine {
             let penalise = match e.kind {
                 Kind::Verb { entry, ending, .. } => {
                     ending != BARE
-                        && matches!(ending_label(ending as usize), "(으)ㄴ" | "(으)ㄹ" | "(으)ㅁ" | "아/어라" | "기" | "진" | "소" | "(으)니라")
-                        && (noun_cost < e.cost + WHOLE_NOUN_PENALTY
-                            || (sino_cost < e.cost + WHOLE_NOUN_PENALTY && !self.natives[entry as usize].lemma.ends_with("하다")))
+                        && ((noun_cost < e.cost + WHOLE_NOUN_PENALTY
+                            && matches!(ending_label(ending as usize), "(으)ㄴ" | "(으)ㄹ" | "(으)ㅁ" | "아/어라" | "기" | "진" | "소" | "(으)니라"))
+                            || (sino_cost < e.cost + WHOLE_NOUN_PENALTY
+                                && crate::jamo::syllable_count(&self.natives[entry as usize].stem) == 1
+                                && matches!(ending_label(ending as usize), "기" | "진" | "소")))
                 }
                 // A bound noun never opens a phrase on its own (거+의, 수+ㄹ):
                 // 거의 is the adverb 殆, 술 is 酒.

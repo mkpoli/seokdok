@@ -1,6 +1,6 @@
 {
   "name": "seokdok-web",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "seokdok.mkpo.li: try the 釋讀 input method in the browser",
   "license": "MIT",

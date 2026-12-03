@@ -542,3 +542,50 @@ fn weak_gloss_synonyms_do_not_flood_top_candidates() {
     assert_eq!(top5[0], "記者");
     assert!(top5.iter().any(|t| t == "箕子"), "기자 top 5 lost 箕子: {top5:?}");
 }
+
+#[test]
+fn gloss_disambiguation_stops_noun_and_cross_stem_verbs() {
+    let e = engine();
+    // -을/-울 nouns, noun-only -ㄹ glosses, and cross-stem 1-syllable -ㄹ verbs must not be emitted.
+    for (input, bad) in [
+        ("가다", "秋다"),
+        ("겹다", "冬다"),
+        ("고다", "郡다"),
+        ("마다", "洞다"),
+        ("접다", "錘다"),
+        ("길다", "道다"),
+        ("기다", "道다"),
+        ("물다", "水다"),
+        ("불다", "火다"),
+        ("달다", "月다"),
+        ("돌다", "石다"),
+        ("갈다", "去다"),
+        ("사다", "居다"),
+        ("줄다", "給다"),
+        ("나다", "飛다"),
+        ("글다", "書다"),
+        ("절다", "寺다"),
+        ("옥도다", "玕다"),
+        ("가립다", "蓋다"),
+        ("깁다", "傾다"),
+    ] {
+        let cands: Vec<String> = e.convert(input).into_iter().map(|c| c.text).collect();
+        assert!(!cands.iter().any(|t| t == bad), "{input}: fabricated verb {bad} in {cands:?}");
+    }
+    // Corrected irregular and disambiguated entries are present.
+    offers(&[
+        ("가을", "秋"),
+        ("겨울", "冬"),
+        ("고을", "郡"),
+        ("마을", "洞"),
+        ("저울", "錘"),
+        ("긷다", "汲다"),
+        ("기울다", "傾다"),
+        ("가리우다", "蓋다"),
+        ("길", "道"),
+        ("가다", "去다"),
+        ("살다", "居다"),
+        ("주다", "給다"),
+        ("날다", "飛다"),
+    ]);
+}

@@ -2,6 +2,14 @@
 
 Changes that people typing or reading with 釋讀 can notice, by the date they reached `main`. The site follows `main`. Installers follow when they are next rebuilt, so a download can be behind the newest entry. Every commit is in `git log`.
 
+## 2026-12-03
+
+### Conversion
+- Bare single-syllable Sino-Korean prefixes no longer split into mid-word non-light verbs (`국민` drops `國推ㄴ`, `전남` drops `前出ㅁ`, `민간` drops `民去ㄴ`, `기본` drops `記見ㄴ`), and medium-frequency two-syllable Sino-Korean words (`물자`, `사단`, `남군`, `사대`) rank ahead of single-syllable verb splits.
+
+### Dictionary
+- Gloss derivation disambiguates `-을`/`-울` nouns (`가을 秋`, `겨울 冬`, `고을 郡`, `마을 洞`, `저울 錘`), irregular verb stems (`긷다 汲다`, `기울다 傾다`, `가리우다 蓋다`), and ambiguous single-syllable `-ㄹ` glosses via Unihan definitions so noun characters (`水`, `火`, `月`, `道`, `石`) and cross-stem readings (`去` as `갈다`, `居` as `사다`, `給` as `줄다`, `飛` as `나다`) no longer emit spurious verbs.
+
 ## 2026-11-30
 
 ### Conversion

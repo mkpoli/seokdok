@@ -526,6 +526,7 @@ const SINO_PREFIXES: &[(&str, &str)] = &[
 const NOT_BEFORE_SUFFIX: &[&str] = &["안녕", "감사", "죄송", "미안", "축하", "부탁", "수고", "혹시", "역시", "물론", "당연", "사실", "지금", "내일", "오늘", "정말", "진짜", "아직", "가세", "사세", "아세"];
 /// How often the word before a suffix must be used.
 const SUFFIX_WORD_COUNT: u32 = 20;
+const WHOLE_SINO_COUNT: u32 = 12;
 /// Added to a bare adnominal verb form that a whole noun also spells.
 const WHOLE_NOUN_PENALTY: f32 = 2.5;
 /// How close a noun must come to a bound noun with a particle (거+의) to replace it.
@@ -1523,7 +1524,7 @@ impl Engine {
                 }
                 Kind::Sino { entry, particle: None } if syls == 2 && self.sinos.cost(entry as usize) < 4.5 => {
                     any_sino_cost = any_sino_cost.min(e.cost);
-                    if self.sinos.count(entry as usize) >= 12 || self.sinos.cost(entry as usize) < 2.0 {
+                    if self.sinos.count(entry as usize) >= WHOLE_SINO_COUNT || self.sinos.cost(entry as usize) < 2.0 {
                         sino_cost = sino_cost.min(e.cost);
                     }
                 }

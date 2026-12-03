@@ -110,76 +110,81 @@ def build_community():
 D_IRR = {"들을": "듣", "걸을": "걷", "물을": "묻", "실을": "싣", "길을": "긷", "깨달을": "깨닫", "일컬을": "일컫"}
 # Spurious vowel-stem or noun-only homographs that must not be derived from
 # glosses like 밀/돌/말/일/칼/실/주일/글/절/벌/털.
-NEVER_GLOSS_VERBS = {"미다", "도다", "마다", "이다", "카다", "시다", "주이다", "글다", "절다", "벌다", "털다", "밀다"}
+NEVER_GLOSS_VERBS = {"미다", "도다", "마다", "이다", "카다", "시다", "주이다", "글다", "절다", "벌다", "밀다"}
 # Common Korean noun endings that must not trigger unverified multi-syllable -ㄹ verb fabrication
 # (옥돌 → 옥도다, 향풀 → 향푸다, 준걸 → 준거다, 산골물 → 산골무다, 목칼 → 목카다).
-COMPOUND_NOUN_TAILS = tuple("돌풀물불칼줄말알실길글걸별살발달팔솔꿀뿔쌀딸틀뜰털절벌철")
+# Excludes 길/실/줄/틀/뜰/쌀 which are productive verb tails (-기다/-시다/-주다/-트다/-뜨다/-싸다).
+COMPOUND_NOUN_TAILS = tuple("돌풀물불칼말알글걸별살발달팔솔꿀뿔딸털절벌철")
 
 # Disambiguate 1-syllable -ㄹ glosses using Unihan kDefinition keywords.
 # Each entry maps gloss -> (default_when_unmatched, [(lemma, pos, regex), ...]).
 RIEUL_DISAMBIG = {
-    "물": ([("물", "noun")], [("물다", "verb", r"\b(bite|gnaw|suck|lap|chew)\b")]),
-    "불": ([("불", "noun")], [("불다", "verb", r"\b(blow|puff|exhale|breathe|wind)\b")]),
+    "물": ([("물", "noun")], [("물다", "verb", r"\b(bite|biting|gnaw|suck|lap|chew)(?:s|ed|ing)?\b")]),
+    "불": ([("불", "noun")], [("불다", "verb", r"\b(blow|puff|exhale|breathe|wind)(?:s|ed|ing)?\b")]),
     "달": ([("달", "noun")], [
         ("달다", "adj", r"\b(sweet|sweetness|tasty)\b"),
-        ("달다", "verb", r"\b(hang|weigh|attach)\b"),
+        ("달다", "verb", r"\b(hang|weigh|attach)(?:s|ed|ing)?\b"),
     ]),
-    "말": ([("말", "noun")], [("말다", "verb", r"\b(do not|must not|negative|without|never|roll|wrap)\b")]),
-    "돌": ([("돌", "noun")], [("돌다", "verb", r"\b(revolve|turn|spin|orbit|patrol|circuit|return|rotate|circle)\b")]),
-    "알": ([("알", "noun")], [("알다", "verb", r"\b(know|recognize|understand|perceive|comprehend|learn)\b")]),
+    "말": ([("말", "noun")], [("말다", "verb", r"\b(do not|must not|negative|without|never|roll|wrap)(?:s|ed|ing)?\b")]),
+    "돌": ([("돌", "noun")], [("돌다", "verb", r"\b(revolve|revolv|turn|spin|orbit|patrol|circuit|return|rotate|rotat|circle)(?:s|ed|ing)?\b")]),
+    "알": ([("알", "noun")], [("알다", "verb", r"\b(know|recognize|recogniz|understand|perceive|perceiv|comprehend|learn)(?:s|ed|ing)?\b")]),
     "길": ([("길", "noun")], [
-        ("길다", "adj", r"\b(long|extended|length|tall|vast|prolong)\b"),
-        ("기다", "verb", r"\b(crawl|creep|prostrate)\b"),
+        ("길다", "adj", r"\b(long|extended|length|tall|vast|prolong)(?:s|ed|ing)?\b"),
+        ("기다", "verb", r"\b(crawl|creep|prostrate)(?:s|ed|ing)?\b"),
     ]),
     "풀": ([("풀", "noun")], [
-        ("풀다", "verb", r"\b(open|untie|release|loosen|solve|interpret|elucidate|relieve|explain|undo|lay down)\b"),
-        ("푸다", "verb", r"\b(scoop|ladle|dip)\b"),
+        ("풀다", "verb", r"\b(open|untie|release|releas|loosen|solve|solv|interpret|elucidate|relieve|explain|undo|lay down)(?:s|ed|ing)?\b"),
+        ("푸다", "verb", r"\b(scoop|ladle|dip)(?:s|ed|ing)?\b"),
     ]),
     "들": ([("들", "noun")], [
-        ("들다", "verb", r"\b(raise|lift|carry|hold|enter|go in|cost|take|support|put in)\b"),
+        ("들다", "verb", r"\b(raise|rais|lift|carry|hold|enter|go in|cost|take|support|put in)(?:s|ed|ing)?\b"),
     ]),
     "살": ([("살", "noun")], [
-        ("사다", "verb", r"\b(buy|purchase)\b"),
-        ("살다", "verb", r"\b(live|dwell|dwelling|reside|residence|stay|perch|roost|lodge|exist|be at)\b"),
+        ("사다", "verb", r"\b(buy|purchase|purchas)(?:s|ed|ing)?\b"),
+        ("살다", "verb", r"\b(live|liv|dwell|dwelling|reside|resid|residence|stay|perch|roost|lodge|exist|be at)(?:s|ed|ing)?\b"),
     ]),
     "갈": ([("가다", "verb")], [
-        ("갈다", "verb", r"\b(grind|sharpen|whet|polish|rub|mill|plow|cultivate|change|replace|scour)\b"),
-        ("가다", "verb", r"\b(go|leave|depart|walk|travel|pass|gallop)\b"),
+        ("갈다", "verb", r"\b(grind|sharpen|whet|polish|rub|mill|plow|cultivate|change|replace|scour)(?:s|ed|ing)?\b"),
+        ("가다", "verb", r"\b(go|going|leave|depart|walk|travel|pass|gallop)(?:s|ed|ing)?\b"),
     ]),
     "줄": ([("줄", "noun")], [
-        ("주다", "verb", r"\b(give|grant|bestow|present|confer|offer|supply)\b"),
-        ("줄다", "verb", r"\b(decrease|shrink|diminish|dwindle|reduce|consume|waste)\b"),
+        ("주다", "verb", r"\b(give|giv|grant|bestow|present|confer|offer|supply)(?:s|ed|ing)?\b"),
+        ("줄다", "verb", r"\b(decrease|decreas|shrink|diminish|dwindle|reduce|reduc|consume|waste)(?:s|ed|ing)?\b"),
     ]),
     "팔": ([("팔", "noun")], [
-        ("팔다", "verb", r"\b(sell|peddler|hawker|merchant|trade)\b"),
-        ("파다", "verb", r"\b(dig|excavate|carve|hollow)\b"),
+        ("팔다", "verb", r"\b(sell|peddler|hawker|merchant|trade|trad)(?:s|ed|ing)?\b"),
+        ("파다", "verb", r"\b(dig|digging|excavate|carve|hollow)(?:s|ed|ing)?\b"),
     ]),
     "날": ([("날", "noun")], [
-        ("날다", "verb", r"\b(fly|soar|wing|flutter|dart|flip)\b"),
-        ("나다", "verb", r"\b(birth|born|produce|breed|spawn|sprout|grow|occur|come out|emerge)\b"),
+        ("날다", "verb", r"\b(fly|flying|soar|wing|flutter|dart|flip)(?:s|ed|ing)?\b"),
+        ("나다", "verb", r"\b(birth|born|produce|produc|breed|spawn|sprout|grow|occur|come out|emerge)(?:s|ed|ing)?\b"),
     ]),
     "쓸": ([("쓰다", "verb")], [
-        ("쓸다", "verb", r"\b(sweep|broom|clear away|wipe)\b"),
+        ("쓸다", "verb", r"\b(sweep|broom|clear away|wipe)(?:s|ed|ing)?\b"),
         ("쓰다", "adj", r"\b(bitter|hardship)\b"),
-        ("쓰다", "verb", r"\b(use|employ|apply|write|book|letter|document|expenses|spend|wear)\b"),
+        ("쓰다", "verb", r"\b(use|us|employ|apply|write|writ|book|letter|document|expenses|spend|wear)(?:s|ed|ing)?\b"),
     ]),
     "빌": ([("빌다", "verb")], [
-        ("비다", "verb", r"\b(empty|hollow|bare|vacant|deserted|exhaust|void)\b"),
-        ("빌다", "verb", r"\b(beg|pray|entreat|beseech|borrow|plead|curse|request)\b"),
+        ("비다", "verb", r"\b(empty|hollow|bare|vacant|deserted|exhaust|void|cave|grotto|hole)(?:s|ed|ing)?\b"),
+        ("빌다", "verb", r"\b(beg|pray|entreat|beseech|borrow|plead|curse|request)(?:s|ed|ing)?\b"),
     ]),
     "끌": ([("끌다", "verb")], [
-        ("끄다", "verb", r"\b(extinguish|put out|quench|turn off)\b"),
-        ("끌다", "verb", r"\b(pull|drag|draw|tow|trail|attract|stretch|lead)\b"),
+        ("끌", "noun", r"\b(chisel|drill|bore|engraving|mill)(?:s|ed|ing)?\b"),
+        ("끄다", "verb", r"\b(extinguish|put out|quench|turn off)(?:s|ed|ing)?\b"),
+        ("끌다", "verb", r"\b(pull|drag|draw|tow|trail|attract|stretch|lead)(?:s|ed|ing)?\b"),
+    ]),
+    "털": ([("털", "noun")], [
+        ("털다", "verb", r"\b(sweep|broom|shake|dust)(?:s|ed|ing)?\b"),
     ]),
 }
 
 
 def unihan_defs():
     """Single Han character -> lowercase Unihan kDefinition string."""
-    out = {}
     zpath = SRC / "unihan" / "Unihan.zip"
     if not zpath.exists():
-        return out
+        raise FileNotFoundError(f"required Unihan archive not found: {zpath}")
+    out = {}
     with zipfile.ZipFile(zpath) as z:
         with z.open("Unihan_Readings.txt") as f:
             for raw in f:
@@ -191,7 +196,7 @@ def unihan_defs():
     return out
 
 
-def gloss_lemmas(word, lex, han="", udef=""):
+def gloss_lemmas(word, lex, udef=""):
     """Lemma candidates (lemma, pos) for one 訓 gloss word."""
     out = []
     if not word or not all(syl(c) for c in word):
@@ -207,7 +212,7 @@ def gloss_lemmas(word, lex, han="", udef=""):
     if word == "가리울":
         return [("가리우다", "verb")]
     if word == "기울":
-        if udef and re.search(r"\b(lean|tilt|incline|slope|tip|overturn|slant|upset)\b", udef):
+        if udef and re.search(r"\b(lean|tilt|incline|inclin|slope|slop|tip|overturn|slant|upset)(?:s|ed|ing)?\b", udef):
             return [("기울다", "verb")]
         return [("깁다", "verb")]
     if word.endswith("을") and len(word) >= 2:
@@ -289,7 +294,7 @@ def build_gloss(lex, sino_readings):
                 word = g[: g.rindex(" ")]
             if " " in word or re.search(HANJA, word) or len(word) > 5:
                 continue
-            for lemma, pos in gloss_lemmas(word, lex, han, udef):
+            for lemma, pos in gloss_lemmas(word, lex, udef):
                 # A Sino-Korean gloss (비유하다, 향낭) is already converted by sound.
                 base = lemma[:-2] if lemma.endswith("하다") else (lemma[:-1] if pos in ("verb", "adj") else lemma)
                 if len(base) >= 2 and base in sino_readings and (lemma.endswith("하다") or "sino" in lex.get(base, ())):

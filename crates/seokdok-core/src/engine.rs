@@ -1523,7 +1523,7 @@ impl Engine {
                 }
                 Kind::Sino { entry, particle: None } if syls == 2 && self.sinos.cost(entry as usize) < 4.5 => {
                     any_sino_cost = any_sino_cost.min(e.cost);
-                    if self.sinos.count(entry as usize) >= SUFFIX_WORD_COUNT || self.sinos.cost(entry as usize) < 2.0 {
+                    if self.sinos.count(entry as usize) >= 12 || self.sinos.cost(entry as usize) < 2.0 {
                         sino_cost = sino_cost.min(e.cost);
                     }
                 }
@@ -1565,7 +1565,8 @@ impl Engine {
         for (i, e) in edges.iter().enumerate() {
             by_start[e.start].push(i);
         }
-        // State 0: last edge is not a penalised Raw prefix; state 1: it is.
+        // State 0: last edge allows a following non-light verb; state 1: it is
+        // an unknown Raw prefix or a bare 1-syllable Sino character.
         let mut best: Vec<[Vec<(f32, Vec<usize>)>; 2]> = vec![[Vec::new(), Vec::new()]; n + 1];
         best[0][0].push((0.0, Vec::new()));
         for p in 0..n {
@@ -1576,11 +1577,13 @@ impl Engine {
             for &ei in &by_start[p] {
                 let e = &edges[ei];
                 // A non-light verb does not start mid-word after an unknown Hangul
-                // fragment (선택하다 ≠ 선+選다, 일본 ≠ 일+見ㄴ).
+                // fragment or a bare 1-syllable Sino character (선택하다 ≠ 선+選다,
+                // 국민 ≠ 國+推ㄴ, 전남 ≠ 前+出ㅁ).
                 let non_light_verb = matches!(e.kind, Kind::Verb { entry, .. } if !matches!(self.natives[entry as usize].lemma.as_str(), "하다" | "되다"));
                 let next_state = usize::from(
-                    matches!(e.kind, Kind::Raw { unknown: true })
-                        && !matches!(compose(&comps[e.start..e.end]).as_str(), "꽤" | "꽤나"),
+                    (matches!(e.kind, Kind::Raw { unknown: true })
+                        && !matches!(compose(&comps[e.start..e.end]).as_str(), "꽤" | "꽤나"))
+                        || matches!(e.kind, Kind::Sino { entry, particle: None } if self.sinos.reading(entry as usize).chars().count() == 1),
                 );
                 for (state, paths) in here.iter().enumerate() {
                     let join = if state == 1 && non_light_verb { MID_WORD_COST } else { 0.0 };

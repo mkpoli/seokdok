@@ -542,3 +542,32 @@ fn weak_gloss_synonyms_do_not_flood_top_candidates() {
     assert_eq!(top5[0], "記者");
     assert!(top5.iter().any(|t| t == "箕子"), "기자 top 5 lost 箕子: {top5:?}");
 }
+
+#[test]
+fn bare_sino_prefix_does_not_split_into_mid_word_verb() {
+    let e = engine();
+    for (input, bad) in [
+        ("국민", "國推ㄴ"),
+        ("전남", "前出ㅁ"),
+        ("충남", "忠出ㅁ"),
+        ("시민", "時推ㄴ"),
+        ("민간", "民去ㄴ"),
+        ("기본", "記見ㄴ"),
+        ("생산", "生生ㄴ"),
+    ] {
+        let top5: Vec<String> = e.convert(input).into_iter().take(5).map(|c| c.text).collect();
+        assert!(!top5.iter().any(|t| t == bad), "{input}: unexpected {bad} in top 5: {top5:?}");
+    }
+    // Medium-frequency 2-syllable Sino words beat 1-syllable verb splits, while common verbs stay intact.
+    first(&[
+        ("물자", "物資"),
+        ("사단", "師團"),
+        ("남군", "南軍"),
+        ("사대", "師大"),
+        ("가자", "去자"),
+        ("보고", "見고"),
+        ("가기", "去기"),
+        ("가질", "持질"),
+        ("마신", "飮ㄴ"),
+    ]);
+}

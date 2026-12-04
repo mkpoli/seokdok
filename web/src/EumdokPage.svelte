@@ -10,6 +10,7 @@
   import { input, output } from './lib/custom.svelte.js'
   import ImePanel from './ui/ImePanel.svelte'
   import Convert from './ui/Convert.svelte'
+  import Reader from './ui/Reader.svelte'
   import SiteSelect from './ui/SiteSelect.svelte'
   import { reveal } from './lib/reveal.js'
 
@@ -126,6 +127,8 @@
   <ImePanel {ime} {picks} eumdok strings={page.ime} />
 
   <Convert strings={page.convert} />
+
+  <Reader strings={page.reader} />
 
   <section class="section" id="install">
     <p class="eyebrow">{@html r(page.installEyebrow)}</p>

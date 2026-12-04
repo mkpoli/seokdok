@@ -636,6 +636,25 @@ fn imperative_and_quotative_ra_endings_convert() {
 }
 
 #[test]
+fn colour_compounds_with_saek_convert_both_morphemes() {
+    first(&[
+        ("흰색", "白ㄴ色"),
+        ("흰색을", "白ㄴ色을"),
+        ("붉은색", "赤은色"),
+        ("하늘색", "天色"),
+        ("녹색", "綠色"),
+        ("초록색", "草綠色"),
+    ]);
+    offers(&[
+        ("보라색", "紫色"),
+        ("보라색의", "紫色의"),
+        ("검은색", "黑은色"),
+        ("하얀색", "白ㄴ色"),
+        ("노란색", "黃ㄴ色"),
+    ]);
+}
+
+#[test]
 fn absorbed_eu_and_bnida_forms_are_offered_and_read_back() {
     offers(&[
         ("없음", "無ㅁ"),

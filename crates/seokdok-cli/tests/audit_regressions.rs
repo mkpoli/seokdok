@@ -620,6 +620,22 @@ fn bare_sino_prefix_does_not_split_into_mid_word_verb() {
 }
 
 #[test]
+fn imperative_and_quotative_ra_endings_convert() {
+    first(&[
+        ("보라", "見라"),
+        ("고르라", "選르라"),
+        ("먹으라", "食으라"),
+        ("보라고", "見라고"),
+        ("먹으라고", "食으라고"),
+        ("가거라", "去거라"),
+        ("오너라", "來너라"),
+        ("먹으므로", "食으므로"),
+        ("살라", "生라"),
+        ("나라", "國"),
+    ]);
+}
+
+#[test]
 fn colour_compounds_with_saek_convert_both_morphemes() {
     first(&[
         ("흰색", "白ㄴ色"),

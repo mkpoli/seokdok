@@ -1616,7 +1616,7 @@ impl Engine {
                     let weak_verb = matches!(nat.source, Source::Suggested | Source::Gloss | Source::Japanese | Source::JapaneseWeak | Source::KunAttested | Source::Eonhae);
                     ending != BARE
                         && ((noun_cost < e.cost + WHOLE_NOUN_PENALTY
-                            && matches!(ending_label(ending as usize), "(으)ㄴ" | "(으)ㄹ" | "(으)ㅁ" | "아/어라" | "기" | "진" | "소" | "(으)니라"))
+                            && matches!(ending_label(ending as usize), "(으)ㄴ" | "(으)ㄹ" | "(으)ㅁ" | "아/어라" | "(으)라" | "기" | "진" | "소" | "(으)니라"))
                             || (sino_cost < e.cost + WHOLE_NOUN_PENALTY
                                 && crate::jamo::syllable_count(&nat.stem) == 1
                                 && matches!(ending_label(ending as usize), "기" | "진" | "소" | "자" | "군" | "대" | "단"))

@@ -4,7 +4,7 @@
   // The 音讀 site: what scripts/eumdok-site.sh leaves of the build.
   "assets": {
     "directory": "./dist-eumdok",
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "404-page"
   },
   "routes": [{ "pattern": "eumdok.mkpo.li", "custom_domain": true }],
   "workers_dev": false,

@@ -2,6 +2,18 @@
 
 Changes that people typing or reading with 釋讀 can notice, by the date they reached `main`. The site follows `main`. Installers follow when they are next rebuilt, so a download can be behind the newest entry. Every commit is in `git log`.
 
+## 2026-12-04
+
+### Conversion
+- Imperative `-(으)라` and related endings (`보라` → `見라`, `고르라` → `選르라`, `먹으라` → `食으라`, `-(으)라고`, `-(으)라는`, `-(으)라니`, `-(으)라면`, `-(으)라니까`, `-(으)래요`, `-(으)므로`, `-거라`, `-너라`, `-자고`, `-자는`, `-자면`) now convert cleanly.
+- Native colour compounds ending in `색` (`色`) convert both morphemes (`흰색` → `白ㄴ色`, `붉은색` → `赤은色`, `하늘색` → `天色`, `보라색` offers `紫色`).
+- `-으-`-absorbed verb variants (`無ㅁ`, `食려`, `食면`, `食ㄹ`) and `-ㅂ니다` variants (`無ㅂ니다`, `食ㅂ니다`) are offered alongside primary forms and read back to Hangul.
+
+### Web & Wording
+- Eumdok adds a reverse mixed-script reader (ruby + plain Hangul) with a preloaded sample passage.
+- Unknown routes on `seokdok.mkpo.li` and `eumdok.mkpo.li` return HTTP 404 with a dedicated `404.html` page.
+- Standardized UI catalogues and editorial Sino-Korean entries on `入力機` and `變換機`.
+
 ## 2026-12-03
 
 ### Conversion

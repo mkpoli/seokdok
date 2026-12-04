@@ -1,7 +1,7 @@
 [Addon]
 Name=@LATIN@
 Category=InputMethod
-Version=0.1.2
+Version=0.2.0
 Library=lib@ID@
 Type=SharedLibrary
 OnDemand=True

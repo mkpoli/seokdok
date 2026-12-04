@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>404 — Page not found</title>
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script>
+      try {
+        const t = localStorage.getItem('seokdok:theme')
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t
+      } catch {}
+    </script>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #faf9f6;
+        --fg: #1c1917;
+        --muted: #57534e;
+        --accent: #24348c;
+        --border: #e5e2dc;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #141416;
+          --fg: #f3f2ee;
+          --muted: #a8a29e;
+          --accent: #8fa2ff;
+          --border: #2a2a30;
+        }
+      }
+      :root[data-theme="dark"] {
+        --bg: #141416;
+        --fg: #f3f2ee;
+        --muted: #a8a29e;
+        --accent: #8fa2ff;
+        --border: #2a2a30;
+      }
+      body {
+        margin: 0;
+        min-height: 100svh;
+        display: grid;
+        place-items: center;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: system-ui, -apple-system, "Noto Sans KR", sans-serif;
+      }
+      main {
+        max-width: 28rem;
+        padding: 2rem;
+        text-align: center;
+      }
+      h1 {
+        margin: 0 0 0.5rem;
+        font-size: 3rem;
+        line-height: 1;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0 0 1.5rem;
+        color: var(--muted);
+      }
+      a {
+        display: inline-block;
+        padding: 0.55rem 1.1rem;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        color: var(--accent);
+        text-decoration: none;
+        font-weight: 600;
+      }
+      a:hover {
+        border-color: var(--accent);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>404</h1>
+      <p>페이지를 찾을 수 없습니다 · Page not found</p>
+      <a href="/">← 홈으로 · Home</a>
+    </main>
+  </body>
+</html>

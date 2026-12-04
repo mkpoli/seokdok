@@ -4,7 +4,9 @@
   import Ruby from './Ruby.svelte'
   import { engine, status } from '../lib/engine.svelte.js'
 
-  let text = $state(t().reader.sample)
+  let { strings = null } = $props()
+  const words = $derived(strings ?? t().reader)
+  let text = $state((strings ?? t().reader).sample)
   let hangul = $state('')
   let copied = $state(false)
   let timer
@@ -28,21 +30,21 @@
 </script>
 
 <section class="section" id="read">
-  <p class="eyebrow" use:reveal>{@html r(t().reader.eyebrow)}</p>
-  <h2 class="h2" use:reveal={1}>{@html r(t().reader.title)}</h2>
-  <p class="lede" use:reveal={2}>{@html r(t().reader.lede)}</p>
+  <p class="eyebrow" use:reveal>{@html r(words.eyebrow)}</p>
+  <h2 class="h2" use:reveal={1}>{@html r(words.title)}</h2>
+  <p class="lede" use:reveal={2}>{@html r(words.lede)}</p>
   <div class="reader card" use:reveal={3}>
-    <textarea bind:value={text} rows="3" lang="ko" aria-label={plain(t().reader.title)}></textarea>
+    <textarea bind:value={text} rows="3" lang="ko" aria-label={plain(words.title)}></textarea>
     <div class="pane">
-      <p class="label">{@html r(t().reader.ruby)}</p>
-      <p class="out" lang="ko" aria-label={plain(t().reader.ruby)}><Ruby {text} /></p>
+      <p class="label">{@html r(words.ruby)}</p>
+      <p class="out" lang="ko" aria-label={plain(words.ruby)}><Ruby {text} /></p>
     </div>
     <div class="pane">
       <div class="head">
-        <p class="label">{@html r(t().reader.plain)}</p>
+        <p class="label">{@html r(words.plain)}</p>
         <button class="btn" data-size="sm" onclick={copy} disabled={!hangul}>{@html r(copied ? t().ime.copied : t().ime.copy)}</button>
       </div>
-      <p class="hangul" lang="ko" aria-label={plain(t().reader.plain)}>{hangul}</p>
+      <p class="hangul" lang="ko" aria-label={plain(words.plain)}>{hangul}</p>
     </div>
   </div>
 </section>

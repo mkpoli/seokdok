@@ -1115,6 +1115,7 @@ impl Engine {
         if !self.sino.prefixes(comps, 0).into_iter().any(|(q, _)| q == n) {
             self.allow_helpers(n, &mut edges);
         }
+        self.allow_colour_suffix(comps, &mut edges);
         if around.alone {
             self.alone_edges(comps, &mut edges);
         }
@@ -1393,6 +1394,81 @@ impl Engine {
                 let nat = &self.natives[entry as usize];
                 if nat.pos == Pos::Pron && nat.source != Source::Editorial && word_cost < e.cost + EDITORIAL_WORD_MARGIN {
                     e.cost += EDITORIAL_WORD_MARGIN;
+                }
+            }
+        }
+    }
+
+    /// A native noun or adnominal `-(으)ㄴ` adjective followed by the Sino-Korean
+    /// suffix 색 (色) — optionally with a particle — forms a colour compound
+    /// (흰색 → 白ㄴ色, 붉은색 → 赤은色, 보라색 → 紫色, 하늘색 → 天色).
+    fn allow_colour_suffix(&self, comps: &[char], edges: &mut [Edge]) {
+        if self.options.sino_only {
+            return;
+        }
+        let n = comps.len();
+        // Skip if a pure-Hanja Sino-Korean word already covers the token (녹색, 초록색 …).
+        let pure_sino_covers = self.sino.prefixes(comps, 0).into_iter().any(|(q, items)| {
+            self.fills_token(comps, q)
+                && items.iter().any(|&i| {
+                    let h = self.sinos.hanja(i as usize);
+                    !h.is_empty() && !h.chars().any(|c| ('\u{AC00}'..='\u{D7A3}').contains(&c))
+                })
+        });
+        if pure_sino_covers {
+            return;
+        }
+        // Find a 색 (色) edge ending the token (alone or with a particle).
+        let mut colour_starts = Vec::new();
+        for e in edges.iter() {
+            if e.start > 0 && e.end == n {
+                if let Kind::Sino { entry, .. } = e.kind {
+                    if self.sinos.reading(entry as usize) == "색" && self.sinos.hanja(entry as usize) == "色" {
+                        if !colour_starts.contains(&e.start) {
+                            colour_starts.push(e.start);
+                        }
+                    }
+                }
+            }
+        }
+        for s in colour_starts {
+            let mut has_base = false;
+            for e in edges.iter_mut() {
+                if e.start != 0 || e.end != s {
+                    continue;
+                }
+                match e.kind {
+                    Kind::Verb { entry, ending, .. } if ending != BARE && ending_label(ending as usize) == "(으)ㄴ" => {
+                        let nat = &self.natives[entry as usize];
+                        if nat.pos == Pos::Adj
+                            && !matches!(nat.source, Source::Gloss | Source::JapaneseWeak)
+                        {
+                            e.cost = (e.cost - MID_WORD_COST).max(EDGE_COST);
+                            has_base = true;
+                        }
+                    }
+                    Kind::Nominal { entry, particle: None } => {
+                        let nat = &self.natives[entry as usize];
+                        if nat.pos == Pos::Noun
+                            && !matches!(nat.source, Source::Gloss | Source::JapaneseWeak)
+                        {
+                            e.cost = EDGE_COST + self.native_cost(nat);
+                            has_base = true;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if !has_base {
+                continue;
+            }
+            for e in edges.iter_mut() {
+                if e.start == s && e.end == n {
+                    if let Kind::Sino { entry, particle } = e.kind {
+                        if self.sinos.reading(entry as usize) == "색" && self.sinos.hanja(entry as usize) == "色" {
+                            e.cost = 0.5 + if particle.is_some() { 0.2 } else { 0.0 };
+                        }
+                    }
                 }
             }
         }

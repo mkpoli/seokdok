@@ -83,6 +83,30 @@ pub(super) fn i_spelling(text: &str) -> Option<String> {
     changed.then_some(out)
 }
 
+/// Rewrite a verb form whose ending begins with 으/은/을/음 or 습 right after
+/// `hanja` into its absorbed form (無음 → 無ㅁ, 食으려 → 食려, 食습니다 → 食ㅂ니다).
+pub(super) fn absorbed_eu_form(hanja: &str, text: &str) -> Option<String> {
+    let rest = text.strip_prefix(hanja)?;
+    if let Some(tail) = rest.strip_prefix('으') {
+        return (!tail.is_empty()).then(|| format!("{hanja}{tail}"));
+    }
+    if let Some(tail) = rest.strip_prefix('은') {
+        return Some(format!("{hanja}ㄴ{tail}"));
+    }
+    if let Some(tail) = rest.strip_prefix('을') {
+        return Some(format!("{hanja}ㄹ{tail}"));
+    }
+    if let Some(tail) = rest.strip_prefix('음') {
+        return Some(format!("{hanja}ㅁ{tail}"));
+    }
+    if let Some(tail) = rest.strip_prefix('습') {
+        if tail.starts_with("니다") || tail.starts_with("니까") || tail.starts_with("디다") {
+            return Some(format!("{hanja}ㅂ{tail}"));
+        }
+    }
+    None
+}
+
 /// Follow each candidate that has a ㅣ after Hanja with its [`i_spelling`].
 pub(super) fn add_i_spellings(list: &mut Vec<Candidate>) {
     if !list.iter().any(|c| c.text.contains('ㅣ')) {
@@ -115,6 +139,28 @@ impl Engine {
             out.push(c);
             if let Some(text) = past {
                 out.push(Candidate { text, note });
+            }
+        }
+        *forms = out;
+    }
+
+    /// Add `-으-`-absorbed and `-ㅂ니다` spellings right after each verb form
+    /// (無음 → 無ㅁ, 食으려 → 食려, 無습니다 → 無ㅂ니다, 食습니다 → 食ㅂ니다).
+    pub(super) fn add_absorbed_eu_forms(&self, e: &Edge, forms: &mut Vec<Candidate>) {
+        let Kind::Verb { entry, .. } = e.kind else { return };
+        let hanja = &self.natives[entry as usize].hanja;
+        if hanja.is_empty() {
+            return;
+        }
+        let mut out = Vec::with_capacity(forms.len() + 2);
+        for c in forms.drain(..) {
+            let extra = absorbed_eu_form(hanja, &c.text);
+            let note = c.note.clone();
+            out.push(c);
+            if let Some(text) = extra {
+                if !out.iter().any(|x| x.text == text) {
+                    out.push(Candidate { text, note });
+                }
             }
         }
         *forms = out;

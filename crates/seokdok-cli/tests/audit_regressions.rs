@@ -653,3 +653,17 @@ fn colour_compounds_with_saek_convert_both_morphemes() {
         ("노란색", "黃ㄴ色"),
     ]);
 }
+
+#[test]
+fn absorbed_eu_and_bnida_forms_are_offered_and_read_back() {
+    offers(&[
+        ("없음", "無ㅁ"),
+        ("먹으려", "食려"),
+        ("없습니다", "無ㅂ니다"),
+        ("먹습니다", "食ㅂ니다"),
+        ("먹으면", "食면"),
+        ("먹을", "食ㄹ"),
+    ]);
+    let e = engine();
+    assert_eq!(e.read("無ㅁ 食려 無ㅂ니다 食ㅂ니다"), "없음 먹으려 없습니다 먹습니다");
+}

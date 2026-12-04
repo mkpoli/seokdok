@@ -137,7 +137,8 @@ const FINALS: &[Morph] = &[
     m(Kind::K, "거나"), m(Kind::K, "거든"), m(Kind::K, "거든요"), m(Kind::K, "도록"), m(Kind::K, "다가"),
     m(Kind::K, "더라"), m(Kind::K, "더라고"), m(Kind::K, "더라고요"), m(Kind::K, "더라구요"), m(Kind::K, "더군요"),
     m(Kind::K, "더니"), m(Kind::K, "나"), m(Kind::K, "나요"), m(Kind::K, "냐"), m(Kind::K, "느냐"),
-    m(Kind::K, "자"), m(Kind::K, "잖아"), m(Kind::K, "잖아요"), m(Kind::K, "다고"), m(Kind::K, "다는"),
+    m(Kind::K, "자"), m(Kind::K, "자고"), m(Kind::K, "자는"), m(Kind::K, "자면"), m(Kind::K, "거라"), m(Kind::K, "너라"),
+    m(Kind::K, "잖아"), m(Kind::K, "잖아요"), m(Kind::K, "다고"), m(Kind::K, "다는"),
     m(Kind::K, "다니"), m(Kind::K, "단"), m(Kind::K, "대요"), m(Kind::K, "대"), m(Kind::K, "고서"),
     m(Kind::K, "지는"), m(Kind::K, "진"), m(Kind::K, "지도"), m(Kind::K, "소"),
     m(Kind::K, "도다"), m(Kind::K, "노라"),
@@ -160,7 +161,8 @@ const FINALS: &[Morph] = &[
     m(Kind::E, "ㄴ적"), m(Kind::E, "ㄹ"), m(Kind::E, "ㄹ까"), m(Kind::E, "ㄹ까요"), m(Kind::E, "ㄹ게"),
     m(Kind::E, "ㄹ게요"), m(Kind::E, "ㄹ래"), m(Kind::E, "ㄹ래요"), m(Kind::E, "ㄹ지"), m(Kind::E, "ㄹ수록"),
     m(Kind::E, "ㄹ걸"), m(Kind::E, "ㄹ걸요"), m(Kind::E, "ㄹ텐데"), m(Kind::E, "ㄹ듯"), m(Kind::E, "ㄹ수"),
-    m(Kind::E, "ㅁ"), m(Kind::E, "러"), m(Kind::E, "려고"), m(Kind::E, "려면"), m(Kind::E, "려"),
+    m(Kind::E, "ㅁ"), m(Kind::E, "므로"), m(Kind::E, "러"), m(Kind::E, "려고"), m(Kind::E, "려면"), m(Kind::E, "려"),
+    m(Kind::E, "라"), m(Kind::E, "라고"), m(Kind::E, "라는"), m(Kind::E, "라니"), m(Kind::E, "라면"), m(Kind::E, "라니까"), m(Kind::E, "래요"),
     m(Kind::E, "ㅂ시다"), m(Kind::E, "오"), m(Kind::E, "니라"), m(Kind::E, "리라"), m(Kind::E, "세요"),
     m(Kind::E, "십시오"), m(Kind::E, "소서"), m(Kind::E, "옵소서"), m(Kind::E, "ㄹ지라도"), m(Kind::E, "ㄴ데도"),
     m(Kind::E, "ㄴ듯"), m(Kind::E, "ㄴ거"), m(Kind::E, "ㄴ건"), m(Kind::E, "ㄴ것"), m(Kind::E, "ㄹ지도"), m(Kind::E, "ㄹ수도"),
@@ -375,6 +377,8 @@ fn attach(ctx: Ctx, mo: Morph) -> Vec<Vec<char>> {
                 }
                 v
             }
+            Kind::E if matches!(mo.body, "라" | "라고" | "라는" | "라니" | "라면" | "라니까" | "래요") => vec![],
+            Kind::K if matches!(mo.body, "거라" | "너라" | "자고" | "자는" | "자면") => vec![],
             _ => vec![body],
         },
         Ctx::MorphV { bright, hada } => match mo.kind {

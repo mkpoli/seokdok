@@ -1612,6 +1612,7 @@ impl Engine {
     fn render(&self, comps: &[char], e: &Edge, resyll: bool, variants: bool) -> Vec<Candidate> {
         let mut out = self.render_dict(comps, e, resyll, variants);
         if !self.options.sino_only {
+            self.add_absorbed_eu_forms(e, &mut out);
             self.add_plural_forms(e, &mut out);
             let more = self.okurigana(comps, e, &out, true);
             out.extend(more);
@@ -2122,6 +2123,7 @@ impl Engine {
                 for &(_, i) in &alts {
                     let mut forms = if one_syllable(&edges[i]) || self.is_plural(&edges[i]) { self.render(&comps, &edges[i], resyll, variants) } else { self.render_dict(&comps, &edges[i], resyll, variants) };
                     self.add_past_forms(&edges[i], &mut forms);
+                    self.add_absorbed_eu_forms(&edges[i], &mut forms);
                     for c in forms {
                         if !cands.iter().any(|x| x.text == c.text) {
                             cands.push(c);
@@ -2413,7 +2415,11 @@ impl Engine {
                     };
                     let surface = compose(&comps);
                     for c in self.render_dict_as(&comps, &edge, true, self.options.resyllabify, true) {
+                        let eu = okurigana::absorbed_eu_form(&n.hanja, &c.text);
                         out.push((c.text, surface.clone()));
+                        if let Some(eu) = eu {
+                            out.push((eu, surface.clone()));
+                        }
                     }
                 }
             }

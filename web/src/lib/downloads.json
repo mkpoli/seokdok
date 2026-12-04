@@ -1,61 +1,61 @@
 {
-  "version": "0.1.2",
+  "version": "0.2.0",
   "windows": {
-    "file": "seokdok-0.1.2-x86_64-windows-setup.exe",
-    "size": 24831823
+    "file": "seokdok-0.2.0-x86_64-windows-setup.exe",
+    "size": 24851201
   },
   "windowsArm64": {
-    "file": "seokdok-0.1.2-arm64-windows-setup.exe",
-    "size": 25682627
+    "file": "seokdok-0.2.0-arm64-windows-setup.exe",
+    "size": 25681421
   },
   "linux": {
-    "file": "seokdok-0.1.2-x86_64-linux-fcitx5.tar.gz",
-    "size": 8481063
+    "file": "seokdok-0.2.0-x86_64-linux-fcitx5.tar.gz",
+    "size": 8484318
   },
   "linuxArm64": {
-    "file": "seokdok-0.1.2-aarch64-linux-fcitx5.tar.gz",
-    "size": 8335483
+    "file": "seokdok-0.2.0-aarch64-linux-fcitx5.tar.gz",
+    "size": 8338036
   },
   "android": {
-    "file": "seokdok-0.1.2-android.apk",
-    "size": 17739700
+    "file": "seokdok-0.2.0-android.apk",
+    "size": 17761420
   },
   "macos": {
-    "file": "seokdok-0.1.2-macos.zip",
-    "size": 8802781
+    "file": "seokdok-0.2.0-macos.zip",
+    "size": 8805808
   },
   "ios": {
-    "file": "seokdok-0.1.2-ios-unsigned.ipa",
-    "size": 8403098
+    "file": "seokdok-0.2.0-ios-unsigned.ipa",
+    "size": 8407134
   },
   "eumdok": {
     "windows": {
-      "file": "eumdok-0.1.2-x86_64-windows-setup.exe",
-      "size": 24765970
+      "file": "eumdok-0.2.0-x86_64-windows-setup.exe",
+      "size": 24770432
     },
     "windowsArm64": {
-      "file": "eumdok-0.1.2-arm64-windows-setup.exe",
-      "size": 25575041
+      "file": "eumdok-0.2.0-arm64-windows-setup.exe",
+      "size": 25579391
     },
     "linux": {
-      "file": "eumdok-0.1.2-x86_64-linux-fcitx5.tar.gz",
-      "size": 8483665
+      "file": "eumdok-0.2.0-x86_64-linux-fcitx5.tar.gz",
+      "size": 8484856
     },
     "linuxArm64": {
-      "file": "eumdok-0.1.2-aarch64-linux-fcitx5.tar.gz",
-      "size": 8336421
+      "file": "eumdok-0.2.0-aarch64-linux-fcitx5.tar.gz",
+      "size": 8339389
     },
     "android": {
-      "file": "eumdok-0.1.2-android.apk",
-      "size": 17743176
+      "file": "eumdok-0.2.0-android.apk",
+      "size": 17766812
     },
     "macos": {
-      "file": "eumdok-0.1.2-macos.zip",
-      "size": 8740253
+      "file": "eumdok-0.2.0-macos.zip",
+      "size": 8742903
     },
     "ios": {
-      "file": "eumdok-0.1.2-ios-unsigned.ipa",
-      "size": 8323518
+      "file": "eumdok-0.2.0-ios-unsigned.ipa",
+      "size": 8327302
     }
   }
 }

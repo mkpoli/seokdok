@@ -440,10 +440,10 @@ function page() {
   }
 
   const dispatch = {
-    keydown(key, keyCode = 0) {
+    keydown(key, keyCode = 0, mods = {}) {
       prevented = false
-      if (!sink.usable({ key, keyCode })) return
-      if (ime.key({ key })) {
+      if (!sink.usable({ key, keyCode, ...mods })) return
+      if (ime.key({ key, shift: mods.shiftKey, ctrl: mods.ctrlKey, alt: mods.altKey, meta: mods.metaKey })) {
         prevented = true
         sink.reset()
       }
@@ -478,8 +478,28 @@ function page() {
 
 // --- One keystroke, by keyboard ---------------------------------------------
 
-/** A key press the page can read: the browser's default is prevented. */
-const hardKey = (key) => [['keydown', key, key.length === 1 ? key.toUpperCase().charCodeAt(0) : 8], ['keyup']]
+/** A key press the page can read: the browser's default runs unless keydown prevents it. */
+const hardKey = (key, mods = {}) => {
+  const def =
+    key === 'Enter'
+      ? [
+          ['beforeinput', 'insertLineBreak', null],
+          ['input', 'insertLineBreak', null],
+        ]
+      : key === 'Backspace'
+        ? [
+            ['beforeinput', 'deleteContentBackward', null],
+            ['input', 'deleteContentBackward', null],
+          ]
+        : key.length === 1
+          ? [
+              ['beforeinput', 'insertText', key],
+              ['input', 'insertText', key],
+            ]
+          : []
+  const code = key.length === 1 ? key.toUpperCase().charCodeAt(0) : key === 'Enter' ? 13 : 8
+  return [['keydown', key, code, mods], ...def, ['keyup']]
+}
 
 /** A keyboard that names no key and inserts text. */
 const inserted = (c) => [
@@ -762,6 +782,84 @@ test('iOS: typing on after a Space conversion puts the word break in', async () 
   p.play(inserted('ㅏ'))
   expect(p.ime.doc).toBe('韓㐎 ')
   expect(p.ime.pre).toBe('하')
+})
+
+test('iOS dubeol-sik: real Space keydown goes through input so the keyboard flushes before the next jamo', async () => {
+  const p = page()
+  // iOS built-in dubeol-sik composes via delete-then-reinsert: 하늘
+  p.play(inserted('ㅎ'))
+  p.play(reinserted('하'))
+  p.play(inserted('ㄴ'))
+  p.play(reinserted('느'))
+  p.play(reinserted('늘'))
+  expect(p.ime.pre).toBe('하늘')
+  expect(p.el.value).toBe('\u200B하늘')
+  // Space fires a real keydown (keyCode 32, isComposing: false); leaving it to
+  // the browser lets iOS insert the space and flush its internal syllable buffer.
+  expect(p.sink.usable({ key: ' ', keyCode: 32, isComposing: false })).toBe(false)
+  p.play([
+    ['keydown', ' ', 32],
+    ['beforeinput', 'insertText', ' '],
+    ['input', 'insertText', ' '],
+    ['keyup'],
+  ])
+  await tick()
+  expect(p.ime.converted).toBe('天')
+  expect(p.el.value).toBe('\u200B')
+  // Once the textarea is reset, a second Space can use keydown to open candidates.
+  expect(p.sink.usable({ key: ' ', keyCode: 32, isComposing: false })).toBe(true)
+  // Next jamo arrives cleanly without duplicating the previous syllable.
+  p.play(inserted('ㄴ'))
+  expect(p.ime.doc).toBe('天 ')
+  expect(p.ime.pre).toBe('ㄴ')
+  p.play(reinserted('내'))
+  expect(p.ime.pre).toBe('내')
+  // Backspacing removes the new syllable and then the committed text cleanly.
+  p.play(reinserted('ㄴ'))
+  expect(p.ime.pre).toBe('ㄴ')
+  p.play(deleted())
+  expect(p.ime.pre).toBe('')
+  expect(p.el.value).toBe('\u200B')
+})
+
+test('iOS dubeol-sik: real Enter and punctuation keydowns go through input while holding text', () => {
+  const p = page()
+  p.play(inserted('ㅇ'))
+  p.play(reinserted('아'))
+  p.play(reinserted('안'))
+  expect(p.sink.usable({ key: 'Enter', keyCode: 13 })).toBe(false)
+  expect(p.sink.usable({ key: '.', keyCode: 190 })).toBe(false)
+  p.play(hardKey('.'))
+  expect(p.ime.pre).toBe('안.')
+  expect(p.el.value).toBe('\u200B')
+
+  p.play(inserted('ㅇ'))
+  p.play(reinserted('아'))
+  expect(p.sink.usable({ key: 'Enter', keyCode: 13 })).toBe(false)
+  p.play(hardKey('Enter'))
+  expect(p.ime.doc).toBe('안.아')
+  expect(p.ime.pre).toBe('')
+  expect(p.el.value).toBe('\u200B')
+})
+
+test('Shift+Space, modifier shortcuts, and control keys stay on keydown while holding keyboard text', () => {
+  const p = page()
+  p.play([...'ㅎㅏ'].flatMap(inserted))
+  expect(p.sink.usable({ key: ' ', keyCode: 32, shiftKey: true })).toBe(true)
+  expect(p.sink.usable({ key: 'z', keyCode: 90, ctrlKey: true })).toBe(true)
+  expect(p.sink.usable({ key: 'a', keyCode: 65, metaKey: true })).toBe(true)
+  expect(p.sink.usable({ key: 'Tab', keyCode: 9 })).toBe(true)
+  expect(p.sink.usable({ key: 'Escape', keyCode: 27 })).toBe(true)
+  p.play(hardKey(' ', { shiftKey: true }))
+  expect(p.ime.pre).toBe('하 ')
+})
+
+test('keydown is ignored during an active composition even when isComposing is false', () => {
+  const p = page()
+  p.play([['compositionstart'], ...update('하')])
+  expect(p.sink.usable({ key: ' ', keyCode: 32, isComposing: false })).toBe(false)
+  expect(p.sink.usable({ key: 'Enter', keyCode: 13, isComposing: false })).toBe(false)
+  p.play(ends.safari('하'))
 })
 
 // --- Keyboards that compose by themselves -----------------------------------

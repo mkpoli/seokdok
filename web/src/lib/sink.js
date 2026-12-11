@@ -74,14 +74,21 @@ export class Sink {
   /**
    * Whether a keydown means what it says. Otherwise the change it makes to the
    * textarea, if any, is what counts.
-   * @param {{ key: string, keyCode?: number, isComposing?: boolean }} e
+   * @param {{ key: string, keyCode?: number, isComposing?: boolean, shiftKey?: boolean, ctrlKey?: boolean, altKey?: boolean, metaKey?: boolean }} e
    */
   usable(e) {
-    if (e.isComposing || e.key === 'Process' || e.keyCode === 229) return false
+    if (this.#composing || e.isComposing || e.key === 'Process' || e.keyCode === 229) return false
     // Hangul and accented letters: iOS may name the jamo without typing it yet.
     if (e.key.length === 1 && e.key > '~') return false
-    // The browser deletes what the keyboard typed.
-    return !(e.key === 'Backspace' && this.#units.length)
+    // While the keyboard holds text in the textarea, let the browser handle
+    // keys that edit or finish it (Backspace, Space, Enter, typed characters)
+    // so mobile keyboards like iOS dubeol-sik see the key and flush their
+    // internal syllable buffer instead of keeping the previous syllable active.
+    if (this.#units.length && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      if (e.key === 'Backspace' || e.key === 'Enter') return false
+      if (e.key.length === 1 && !(e.key === ' ' && e.shiftKey)) return false
+    }
+    return true
   }
 
   /** The clock, for tests to replace. */

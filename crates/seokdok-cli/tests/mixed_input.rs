@@ -2,7 +2,7 @@
 //! a word holding Hanja is one unit with the typed spelling among its
 //! candidates, and pure Hangul words convert as before.
 
-use seokdok_core::{Engine, Options};
+use seokdok_core::{Coda, Engine, Options};
 use std::path::Path;
 use std::sync::OnceLock;
 
@@ -223,9 +223,9 @@ fn words_mixing_hanja_and_old_letters_stay_first_and_read_back() {
 #[test]
 fn reading_follows_options_changed_on_a_running_engine() {
     // The site calls setOptions on the engine that has been reading.
-    let mut e = engine(Options { resyllabify: true, ..Options::default() });
+    let mut e = engine(Options { coda: Coda::Carry, ..Options::default() });
     let _ = e.read("難ㅂ어");
-    e.options.resyllabify = false;
+    e.options.coda = Coda::Entry;
     assert_eq!(e.read("難ㅂ어"), engine(Options::default()).read("難ㅂ어"));
 }
 

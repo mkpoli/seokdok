@@ -51,3 +51,22 @@ test('the 하 → ᄒᆞ setting is off by default and remembered', () => {
   expect({ ...options }.oldHa).toBe(true)
   options.oldHa = false
 })
+
+test('the 末音添記 coda setting starts at entry, drops unknown values, and migrates legacy flags', async () => {
+  expect(DEFAULTS.coda).toBe('entry')
+  for (const [stored, want] of [
+    [{ coda: 'always' }, 'always'],
+    [{ coda: 'carry' }, 'carry'],
+    [{ coda: 'simplified' }, 'simplified'],
+    [{ coda: 'bogus' }, 'entry'],
+    [{ codaAlways: true, resyllabify: true }, 'simplified'],
+    [{ codaAlways: true, resyllabify: false }, 'always'],
+    [{ codaAlways: false, resyllabify: true }, 'carry'],
+    [{ coda: 'carry', codaAlways: true }, 'carry'],
+  ]) {
+    const tag = JSON.stringify(stored)
+    globalThis.localStorage = { getItem: () => tag, setItem() {} }
+    const mod = await import(`./options.svelte.js?coda=${encodeURIComponent(tag)}`)
+    expect(mod.options.coda).toBe(want)
+  }
+})

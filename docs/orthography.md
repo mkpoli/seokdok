@@ -131,28 +131,43 @@ the chat.
 Writing out a stem's final consonant after its Hanja is the most debated
 choice in the group. 멜캬 金 dislikes it ("末音添記 되게 嫌어하는 便",
 2022-06-18); 車魄 favours it ("末音添記를 好아해서", 2022-06-24). seokdok
-handles it at two levels.
+offers the four conventions under one option, `coda`:
 
-- **Per entry.** An entry written with the consonant (在ㅆ다, 事ㅅ, 然ㅎ다)
-  always writes it: 在ㅆ는, 事ㅅ을, 然ㅎ네요.
-- **Everywhere** (option `coda_always`). Every whole-stem entry whose stem ends
-  in a single final consonant writes it: 有ㅆ네요, 知ㄹ고 *(constructed)*. Stems
-  ending in a compound final (읽-, 않-) are left alone.
+- **`entry` (default).** Follow each dictionary entry: an entry written with the
+  consonant (在ㅆ다, 事ㅅ, 然ㅎ다) writes it (`在ㅆ는`, `事ㅅ을`, `然ㅎ네요`),
+  and whole-stem entries leave it inside the Hanja (`有으면`, `食으면`, `人이`).
+- **`always`.** Write every whole-stem verb or adjective's single final
+  consonant after its Hanja (`有ㅆ네요`, `有ㅆ으면`, `食ㄱ으면`, `知ㄹ고`
+  *(constructed)*). Stems ending in a compound final (`읽-`, `않-`) are left
+  alone.
+- **`carry`.** Keep entry-based coda writing, and move any consonant written
+  after Hanja into a following ㅇ syllable: `在ㅆ으면` → `在쓰면`, `見ㅆ어요` →
+  `見써요`, `事ㅅ을` → `事슬`. Whole-stem entries stay as written (`有으면`,
+  `人이`).
+- **`simplified` (한글 간소화 방안 · ㅇ-omission).** Carry every stem's final
+  consonant—including whole-stem verbs, nouns, and the second consonant of a
+  compound final—into a following ㅇ syllable (`有쓰면`, `食그면`, `讀거`,
+  `無스면`, `見써요`, `事슬`, `人미`, `家베`, `飯블`, `水를` *(constructed)*),
+  without adding bare consonants before consonant-initial endings or particles
+  (`知고`, `有네요`, `人도`). Silent ㅎ (`好아`, `多아`, `然ㅎ어서`) and velar
+  nasal ㅇ (`房에`) do not carry.
 
-Any consonant left standing after Hanja, before a syllable that begins with ㅇ,
-can be written as a letter or moved into the next syllable (option
-`resyllabify`). The past tense and particles follow the same rule:
+| Word | `entry` | `always` | `carry` | `simplified` |
+|---|---|---|---|---|
+| 있으면 | 有으면 | 有ㅆ으면 | 有으면 | 有쓰면 |
+| 알고 | 知고 | 知ㄹ고 | 知고 | 知고 |
+| 봤어요 | 見ㅆ어요 | 見ㅆ어요 | 見써요 | 見써요 |
+| 것을 | 事ㅅ을 | 事ㅅ을 | 事슬 | 事슬 |
+| 먹으면 | 食으면 | 食ㄱ으면 | 食으면 | 食그면 |
+| 읽어 | 讀어 | 讀어 | 讀어 | 讀거 |
+| 없으면 | 無으면 | 無으면 | 無으면 | 無스면 |
+| 사람이 | 人이 | 人이 | 人이 | 人미 |
 
-| Default | Resyllabified |
-|---|---|
-| 在ㅆ으면 | 在쓰면 |
-| 在ㅆ어서 | 在써서 |
-| 見ㅆ어요 | 見써요 |
-| 事ㅅ을 | 事슬 |
-
-在ㅆ으면 and 在쓰면 both appear in mkpoli's messages of 2026-10-28/29. 見써요 and 事슬 are
-the same rule applied throughout *(constructed)*, as 牛耒 [天地玄黃] asked (relayed by mkpoli, 2026-11-07).
-A silent ㅎ stays where it is: 然ㅎ어서.
+在ㅆ으면 and 在쓰면 both appear in mkpoli's messages of 2026-10-28/29. 見써요,
+事슬, 有쓰면, 食그면, 讀거, 無스면 and 人미 are the ㅇ-omission / 연철 rule
+(cf. the 1954 한글 간소화 방안) applied throughout *(constructed)*, as requested
+by 牛耒 [天地玄黃] and Matrix feedback on 2026-11-07. A silent ㅎ stays where
+it is: 然ㅎ어서.
 
 ### 5.1 A carried spelling typed as input
 
@@ -176,7 +191,7 @@ well keeps its reading (바다 is 海, 머리 is 頭, 아니라니 stays 아니�
 國漢文混用 native words stay in Hangul, so the rule does not apply there.
 
 Both spellings stay selectable for a noun with a particle: 것을 lists 事ㅅ을
-and 事슬, and `resyllabify` decides which comes first. The input spellings
+and 事슬, and `coda` decides which comes first. The input spellings
 and the carried candidates in the table are *(constructed)*. Old letters
 keep their own readings (§8).
 
@@ -249,7 +264,7 @@ form that is also a dictionary form of another word is read as that word:
 있다 has three common spellings, 有다, 在다 and 在ㅆ다, listed in that order.
 The `itda` option puts 在다 or 在ㅆ다 first, and the others stay listed. Under
 `在` the past is 在었다, with 在ㅆ다 right behind it, and under `在ㅆ` it is
-在ㅆ었다. `coda_always` still writes the consonant, so `在` then gives 在ㅆ다. All
+在ㅆ었다. `coda = always` still writes the consonant, so `在` then gives 在ㅆ다. All
 three read back as 있다.
 
 ## 7. Options summary
@@ -258,8 +273,7 @@ three read back as 있다.
 |---|---|---|---|
 | `style` | surface, morpheme | surface | §4 |
 | `fragment` | absorb, letter | absorb | §4.3 |
-| `coda_always` | true, false | false | §5 |
-| `resyllabify` | true, false | false | §5 |
+| `coda` | entry, always, carry, simplified | entry | §5 |
 | `hada_kun` | true, false | false | §6.4 |
 | `itda` | 有, 在, 在ㅆ | 有 | §6.6 |
 | `old_ha` | true, false | false | §8.1 |

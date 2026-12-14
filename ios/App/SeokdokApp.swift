@@ -5,6 +5,10 @@ import SwiftUI
 /// (crates/seokdok-session/src/config.rs documents every key).
 @main
 struct SeokdokApp: App {
+    init() {
+        Settings.migrateCodaIfNeeded()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -206,8 +210,7 @@ private struct ConversionPage: View {
     @AppStorage("style", store: Settings.store) private var style = "surface"
     @AppStorage("fragment", store: Settings.store) private var fragment = "absorb"
     @AppStorage("itda", store: Settings.store) private var itda = "有"
-    @AppStorage("codaAlways", store: Settings.store) private var codaAlways = false
-    @AppStorage("resyllabify", store: Settings.store) private var resyllabify = false
+    @AppStorage("coda", store: Settings.store) private var coda = "entry"
     @AppStorage("hadaKun", store: Settings.store) private var hadaKun = false
     @AppStorage("oldHa", store: Settings.store) private var oldHa = false
     @AppStorage("maxCandidates", store: Settings.store) private var maxCandidates = 12
@@ -304,15 +307,18 @@ private struct ConversionPage: View {
                 Choices(name: itdaName, selection: $itda, options: [("有", "有다"), ("在", "在다"), ("在ㅆ", "在ㅆ다")])
             }
 
-            SettingGroup(example: "먹으면 → 食으면 · 食ㄱ으면") {
-                Toggle(L("動詞의 받침을 漢字 뒤에 적기", "Write the verb's final consonant after the Hanja"), isOn: $codaAlways)
-            }
-
+            let codaName = L("末音添記 方式", "Final consonant (末音添記)")
             SettingGroup(
-                about: L("漢字 뒤에 따로 적힌 받침을 ㅇ 자리로 옮깁니다: 見ㅆ어요 → 見써요, 事ㅅ을 → 事슬.", "Moves a consonant written after Hanja into a following ㅇ: 見ㅆ어요 becomes 見써요, 事ㅅ을 becomes 事슬."),
-                example: "봤어요 → 見ㅆ어요 · 見써요"
+                name: codaName,
+                about: L("訓讀 漢字 뒤의 받침과 ㅇ 省略 規則을 고릅니다. 簡素化·ㅇ 省略은 있으면 → 有쓰면, 사람이 → 人미처럼 連綴합니다.", "Chooses how stem-final consonants and ㅇ-omission are written after 訓讀 Hanja. Simplified carries every stem final into a following ㅇ (有쓰면, 人미)."),
+                example: "있으면 → 有으면 · 有ㅆ으면 · 有쓰면"
             ) {
-                Toggle(L("받침을 다음 字로 넘기기", "Carry the consonant into the next syllable"), isOn: $resyllabify)
+                Choices(name: codaName, selection: $coda, options: [
+                    ("entry", L("辭典대로 (有으면, 見ㅆ어요)", "Entry default (有으면, 見ㅆ어요)")),
+                    ("always", L("받침 늘 쓰기 (有ㅆ으면, 知ㄹ고)", "Always write final (有ㅆ으면, 知ㄹ고)")),
+                    ("carry", L("적힌 받침 넘기기 (見써요, 事슬)", "Carry written final (見써요, 事슬)")),
+                    ("simplified", L("簡素化·ㅇ 省略 (有쓰면, 人미)", "Simplified · omit ㅇ (有쓰면, 人미)")),
+                ])
             }
     }
 }
@@ -400,11 +406,24 @@ enum Settings {
         }
     }
 
+    /// Migrate legacy codaAlways / resyllabify booleans into the unified `coda`
+    /// key once, before writing config.toml or binding the settings view.
+    static func migrateCodaIfNeeded() {
+        let s = store
+        guard s.object(forKey: "coda") == nil,
+              s.object(forKey: "codaAlways") != nil || s.object(forKey: "resyllabify") != nil else { return }
+        let ca = s.object(forKey: "codaAlways") as? Bool ?? false
+        let rs = s.object(forKey: "resyllabify") as? Bool ?? false
+        let value = ca && rs ? "simplified" : ca ? "always" : rs ? "carry" : "entry"
+        s.set(value, forKey: "coda")
+    }
+
     /// Write config.toml where the keyboard's session reads it. `[input.keys]`
     /// is left out: a keyboard extension receives no hardware keys. The
     /// candidate bar is a row of its own, so the layout stays vertical and
     /// ← → move between segments.
     static func write() {
+        migrateCodaIfNeeded()
         guard let dir = AppGroup.containerURL else { return }
         let s = store
         func bool(_ key: String, _ fallback: Bool) -> Bool { s.object(forKey: key) as? Bool ?? fallback }
@@ -420,8 +439,7 @@ enum Settings {
         [conversion]
         style = "\(text("style", "surface"))"
         fragment = "\(text("fragment", "absorb"))"
-        coda_always = \(bool("codaAlways", false))
-        resyllabify = \(bool("resyllabify", false))
+        coda = "\(text("coda", "entry"))"
         hada_kun = \(bool("hadaKun", false))
         itda = "\(text("itda", "有"))"
         old_ha = \(bool("oldHa", false))

@@ -4,7 +4,7 @@
 
 use crate::conj::{ending_label, ending_surfaces, morph_ending, Ctx};
 use crate::dict::{parse_native, parse_sino, tsv_file, tsv_lines, Native, Pos, Source, Tail};
-use crate::jamo::{compose, decompose, is_l, is_syllable, is_t, is_v, resyllabify};
+use crate::jamo::{compose, decompose, is_l, is_syllable, is_t, is_v, resyllabify, t_to_l};
 use crate::fold::{foldable, has_carry, has_era_only, has_old, modern_mask, parse, readings, Reading, Syl, ALL, CARRY, MAX_READINGS_MODERN, MAX_READINGS_OLD, STRONG};
 use crate::old_spelling::{ends_in_hanja, is_function_old, is_jamo, keep_typed_tail, modernize_function, old_variant};
 use crate::particles::{allowed, particles, Particle};
@@ -35,6 +35,39 @@ pub enum Fragment {
     Letter,
 }
 
+/// How a 訓讀 stem's final consonant (末音添記) is written after Hanja.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Coda {
+    /// Follow each dictionary entry: write the consonant only where the entry
+    /// asks for it (在ㅆ으면, 見ㅆ어요, 事ㅅ을; 有으면, 食으면, 人이).
+    #[default]
+    Entry,
+    /// Always write a stem's single final consonant after Hanja (有ㅆ으면,
+    /// 食ㄱ으면, 知ㄹ고, 見ㅆ어요, 事ㅅ을).
+    Always,
+    /// Carry any consonant written after Hanja into a following ㅇ syllable
+    /// (在쓰면, 見써요, 事슬), leaving whole-stem entries alone (有으면, 人이).
+    Carry,
+    /// Simplified / ㅇ-omission (한글 간소화 방안 · 連綴): carry every stem's
+    /// final consonant (including whole-stem verbs, nouns, and the second
+    /// consonant of a compound final) into a following ㅇ syllable (有쓰면,
+    /// 食그면, 見써요, 事슬, 人미, 讀거, 無스면), without writing extra bare
+    /// consonants before consonant-initial endings or particles (知고, 有네요, 人도).
+    Simplified,
+}
+
+impl Coda {
+    /// Whether consonants written after Hanja are carried into a following ㅇ.
+    pub(crate) fn carries_written(self) -> bool {
+        matches!(self, Coda::Carry | Coda::Simplified)
+    }
+
+    /// Whether whole-stem final consonants also carry into a following ㅇ.
+    pub(crate) fn carries_all(self) -> bool {
+        matches!(self, Coda::Simplified)
+    }
+}
+
 /// Which row of 있다 comes first. The others stay offered.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Itda {
@@ -51,12 +84,8 @@ pub enum Itda {
 pub struct Options {
     pub style: Style,
     pub fragment: Fragment,
-    /// 末音添記 for every consonant-final 訓讀 stem (有ㅆ다), not only for
-    /// entries whose written form asks for it (在ㅆ다).
-    pub coda_always: bool,
-    /// Write any consonant left standing after Hanja as the onset of a
-    /// following ㅇ syllable: 在쓰면, 見써요, 事슬, not 在ㅆ으면, 見ㅆ어요, 事ㅅ을.
-    pub resyllabify: bool,
+    /// How a 訓讀 stem's final consonant (末音添記) is written after Hanja.
+    pub coda: Coda,
     /// Hanja for the auxiliaries after a word: 爲 for 하다 and 成 for 되다
     /// (安寧爲세요, 發音成는), which are Hangul by default.
     pub hada_kun: bool,
@@ -79,8 +108,7 @@ impl Default for Options {
         Options {
             style: Style::Surface,
             fragment: Fragment::Absorb,
-            coda_always: false,
-            resyllabify: false,
+            coda: Coda::Entry,
             hada_kun: false,
             itda: Itda::Yu,
             old_ha: false,
@@ -1685,8 +1713,8 @@ impl Engine {
     /// The dictionary's written forms of an edge, then the other 末音添記
     /// choices for the same word (see [`Engine::okurigana`]), and the plural's
     /// spellings with Hanja.
-    fn render(&self, comps: &[char], e: &Edge, resyll: bool, variants: bool) -> Vec<Candidate> {
-        let mut out = self.render_dict(comps, e, resyll, variants);
+    fn render(&self, comps: &[char], e: &Edge, coda: Coda, variants: bool) -> Vec<Candidate> {
+        let mut out = self.render_dict(comps, e, coda, variants);
         if !self.options.sino_only {
             self.add_absorbed_eu_forms(e, &mut out);
             self.add_plural_forms(e, &mut out);
@@ -1696,15 +1724,15 @@ impl Engine {
         out
     }
 
-    fn render_dict(&self, comps: &[char], e: &Edge, resyll: bool, variants: bool) -> Vec<Candidate> {
-        self.render_dict_as(comps, e, !self.options.sino_only, resyll, variants)
+    fn render_dict(&self, comps: &[char], e: &Edge, coda: Coda, variants: bool) -> Vec<Candidate> {
+        self.render_dict_as(comps, e, !self.options.sino_only, coda, variants)
     }
 
     /// [`Engine::render_dict`], with 訓讀 words in Hanja (`kun`) or in Hangul.
     /// The reader needs the Hanja whatever the conversion mode. `variants`
     /// adds the other 末音添記 choice for a noun; the old-letter reader keeps
     /// one form (§8).
-    fn render_dict_as(&self, comps: &[char], e: &Edge, kun: bool, resyll: bool, variants: bool) -> Vec<Candidate> {
+    fn render_dict_as(&self, comps: &[char], e: &Edge, kun: bool, coda: Coda, variants: bool) -> Vec<Candidate> {
         let slice = &comps[e.start..e.end];
         let raw = || Candidate { text: compose(slice), note: String::new() };
         match &e.kind {
@@ -1726,12 +1754,16 @@ impl Engine {
                     return vec![raw()];
                 }
                 let after = particle.map_or(&[][..], |p| &self.particles[p as usize].comps[..]);
-                let t = self.nominal_written(n, after, resyll);
+                let t = self.nominal_written(n, after, coda);
                 let note = if sino_word { format!("{} · 音讀", n.lemma) } else { note(n, None) };
                 let mut out = vec![Candidate { text: t, note: note.clone() }];
-                // The other 末音添記 choice stays selectable: 事ㅅ을 and 事슬.
+                // The other 末音添記 choice stays selectable: 事ㅅ을 and 事슬, or 人미 and 人이.
                 if variants {
-                    let other = self.nominal_written(n, after, !resyll);
+                    let alt = match coda {
+                        Coda::Entry | Coda::Always => Coda::Carry,
+                        Coda::Carry | Coda::Simplified => Coda::Entry,
+                    };
+                    let other = self.nominal_written(n, after, alt);
                     if other != out[0].text {
                         out.push(Candidate { text: other, note });
                     }
@@ -1747,33 +1779,39 @@ impl Engine {
                 let tail = &comps[e.start + al.comps.len()..e.end];
                 let o = &self.options;
                 let mut out: Vec<String> = Vec::new();
-                let rs = resyll;
-                let surf = |frag: Fragment, coda: bool| self.surface(n, &al.comps, tail, frag, coda, rs);
-                let morph = |coda: bool| if *ending == BARE { None } else { self.morpheme(n, *ending as usize, coda, rs) };
+                let surf = |frag: Fragment, c: Coda| self.surface(n, &al.comps, tail, frag, c);
+                let morph = |c: Coda| if *ending == BARE { None } else { self.morpheme(n, *ending as usize, c) };
                 let other_frag = if o.fragment == Fragment::Absorb { Fragment::Letter } else { Fragment::Absorb };
+                let (alt_coda, rest_codas) = match coda {
+                    Coda::Entry => (Coda::Always, [Coda::Carry, Coda::Simplified]),
+                    Coda::Always => (Coda::Entry, [Coda::Simplified, Coda::Carry]),
+                    Coda::Carry => (Coda::Simplified, [Coda::Entry, Coda::Always]),
+                    Coda::Simplified => (Coda::Entry, [Coda::Carry, Coda::Always]),
+                };
                 let order: Vec<Option<String>> = match o.style {
                     Style::Surface => vec![
-                        Some(surf(o.fragment, o.coda_always)),
-                        morph(o.coda_always),
-                        Some(surf(other_frag, o.coda_always)),
-                        Some(surf(o.fragment, !o.coda_always)),
-                        morph(!o.coda_always),
+                        Some(surf(o.fragment, coda)),
+                        morph(coda),
+                        Some(surf(other_frag, coda)),
+                        Some(surf(o.fragment, alt_coda)),
+                        morph(alt_coda),
                     ],
                     Style::Morpheme => vec![
-                        morph(o.coda_always),
-                        Some(surf(o.fragment, o.coda_always)),
-                        Some(surf(other_frag, o.coda_always)),
-                        morph(!o.coda_always),
-                        Some(surf(o.fragment, !o.coda_always)),
+                        morph(coda),
+                        Some(surf(o.fragment, coda)),
+                        Some(surf(other_frag, coda)),
+                        morph(alt_coda),
+                        Some(surf(o.fragment, alt_coda)),
                     ],
                 };
-                // The other resyllabification last, so the reader knows it too.
-                let other_rs = [
-                    Some(self.surface(n, &al.comps, tail, o.fragment, o.coda_always, !rs)),
-                    Some(self.surface(n, &al.comps, tail, o.fragment, !o.coda_always, !rs)),
-                    if *ending == BARE { None } else { self.morpheme(n, *ending as usize, o.coda_always, !rs) },
+                // The other 末音添記 modes last, so the reader knows them too.
+                let other_coda = [
+                    Some(surf(o.fragment, rest_codas[0])),
+                    Some(surf(o.fragment, rest_codas[1])),
+                    morph(rest_codas[0]),
+                    morph(rest_codas[1]),
                 ];
-                for t in order.into_iter().chain(other_rs).flatten() {
+                for t in order.into_iter().chain(other_coda).flatten() {
                     if !out.contains(&t) {
                         out.push(t);
                     }
@@ -1786,7 +1824,7 @@ impl Engine {
 
     /// Surface style: the Hanja stand for the stem as pronounced; what follows
     /// is the rest of the pronounced word.
-    fn surface(&self, n: &Native, allo: &[char], ending: &[char], frag: Fragment, coda_always: bool, resyll: bool) -> String {
+    fn surface(&self, n: &Native, allo: &[char], ending: &[char], frag: Fragment, coda: Coda) -> String {
         let strip_v = |v: &[char]| -> Vec<char> {
             if frag == Fragment::Absorb {
                 v.iter().copied().skip_while(|&c| is_v(c)).collect()
@@ -1800,8 +1838,14 @@ impl Engine {
         };
         let rest: Vec<char> = match n.tail {
             Tail::None => {
-                if coda_always && allo == n.stem.as_slice() && simple_coda(&n.stem) {
+                if coda == Coda::Always && allo == n.stem.as_slice() && simple_coda(&n.stem) {
                     [codas(&n.stem), ending.to_vec()].concat()
+                } else if coda.carries_all() && ending.first() == Some(&'ᄋ') {
+                    if let Some(t) = carryable_coda(allo) {
+                        [vec![t], ending.to_vec()].concat()
+                    } else {
+                        strip_v(ending)
+                    }
                 } else {
                     strip_v(ending)
                 }
@@ -1826,13 +1870,13 @@ impl Engine {
                 }
             }
         };
-        let rest = if resyll { resyllabify(&rest) } else { rest };
+        let rest = if coda.carries_written() { resyllabify(&rest) } else { rest };
         format!("{}{}", n.hanja, compose(&rest))
     }
 
     /// Morpheme style: the ending written as attached to the lemma's
     /// underlying final, without contraction.
-    fn morpheme(&self, n: &Native, ending: usize, coda_always: bool, resyll: bool) -> Option<String> {
+    fn morpheme(&self, n: &Native, ending: usize, coda: Coda) -> Option<String> {
         let e = morph_ending(n.morph?, ending)?;
         // ㄹ is not pronounced before ᄂ ᄇ ᄉ or a coda ending (아는, 압니다),
         // and no written consonant goes before a coda ending.
@@ -1843,10 +1887,11 @@ impl Engine {
         };
         let prefix: Vec<char> = match n.tail {
             _ if blocked => Vec::new(),
-            Tail::None if coda_always && simple_coda(&n.stem) => {
+            Tail::None if coda == Coda::Always && simple_coda(&n.stem) => {
                 let k = n.stem.iter().rev().take_while(|&&c| is_t(c)).count();
                 n.stem[n.stem.len() - k..].to_vec()
             }
+            Tail::None if coda.carries_all() && e.first() == Some(&'ᄋ') => carryable_coda(&n.stem).into_iter().collect(),
             Tail::None => Vec::new(),
             Tail::Coda => {
                 n.stem[n.cover..].to_vec()
@@ -1855,7 +1900,7 @@ impl Engine {
         };
         // A written-out final consonant already carries the 으 slot.
         let rest = [prefix, e].concat();
-        let rest = if resyll { resyllabify(&rest) } else { rest };
+        let rest = if coda.carries_written() { resyllabify(&rest) } else { rest };
         Some(format!("{}{}", n.hanja, compose(&rest)))
     }
 
@@ -1866,7 +1911,7 @@ impl Engine {
         if has_old(run) {
             return self.convert_old(run);
         }
-        let Converted { mut whole, mut segments, best_cost, .. } = self.convert_plain(run, after_hanja, true, around, self.options.resyllabify, true);
+        let Converted { mut whole, mut segments, best_cost, .. } = self.convert_plain(run, after_hanja, true, around, self.options.coda, true);
         // Spellings of the era: the strong classes whenever the run shows
         // one, the others when it was left as typed. A reading that carries
         // a typed consonant is written carried as well.
@@ -1879,14 +1924,18 @@ impl Engine {
                 // A reading reached by carrying the typed consonant writes the
                 // candidate carried too: 거슬 gives 事슬, not 事ㅅ을.
                 let found: Vec<FoundReading> = self
-                    .read_as(&syls, mask, true, MAX_READINGS_MODERN, true, self.options.resyllabify, true)
+                    .read_as(&syls, mask, true, MAX_READINGS_MODERN, true, self.options.coda, true)
                     .into_iter()
                     .map(|mut f| {
                         if f.classes & CARRY != 0 {
                             // The carried form is found on the dictionary
-                            // spelling; with the option on, the reading was
-                            // rendered already carried.
-                            let base = if self.options.resyllabify { self.convert_plain(&f.reading, false, false, Around::default(), false, true).whole } else { f.candidates };
+                            // spelling; with carry on, the reading was rendered
+                            // already carried.
+                            let base = if self.options.coda.carries_written() {
+                                self.convert_plain(&f.reading, false, false, Around::default(), Coda::Entry, true).whole
+                            } else {
+                                f.candidates
+                            };
                             let (cands, carried) = carried_first(base);
                             f.candidates = cands;
                             f.carried = carried;
@@ -1950,7 +1999,7 @@ impl Engine {
         // reading.
         if !era_carry && !self.options.sino_only && best_cost > CARRY_WORTH && crate::jamo::syllable_count(&comps) <= CARRY_MAX_UNITS && !self.word_then_tail(&comps) && has_carry(run) {
             if let Some(syls) = parse(run) {
-                let found = self.read_as(&syls, CARRY, false, MAX_READINGS_MODERN, false, false, true);
+                let found = self.read_as(&syls, CARRY, false, MAX_READINGS_MODERN, false, Coda::Entry, true);
                 if let Some(f) = found.first() {
                     let lead = f.cost < best_cost;
                     let behind = f.cost <= best_cost + CARRY_BEHIND;
@@ -2002,11 +2051,11 @@ impl Engine {
     /// kept as a choice.
     fn convert_old(&self, run: &str) -> (Vec<Candidate>, Vec<Segment>) {
         let syls = parse(run).unwrap_or_default();
-        let found = self.read_as(&syls, ALL, false, MAX_READINGS_OLD, false, self.options.resyllabify, false);
+        let found = self.read_as(&syls, ALL, false, MAX_READINGS_OLD, false, self.options.coda, false);
         // The old spelling of the best reading, as for modern input.
         let (old, ha) = match found.first() {
             Some(f) => {
-                let c = self.convert_plain(&f.reading, false, true, Around::default(), self.options.resyllabify, false);
+                let c = self.convert_plain(&f.reading, false, true, Around::default(), self.options.coda, false);
                 (c.old, c.ha)
             }
             None => (None, None),
@@ -2058,13 +2107,13 @@ impl Engine {
     /// those that use a dictionary word and cost little more than the best.
     /// `guard` keeps the weak readings of an unconverted run cheap; a carried
     /// spelling is checked by the cost of its conversion instead.
-    fn read_as(&self, syls: &[Syl], mask: u16, strict: bool, cap: usize, guard: bool, resyll: bool, variants: bool) -> Vec<FoundReading> {
+    fn read_as(&self, syls: &[Syl], mask: u16, strict: bool, cap: usize, guard: bool, coda: Coda, variants: bool) -> Vec<FoundReading> {
         let mut found: Vec<FoundReading> = Vec::new();
         for r in readings(syls, mask, strict, cap) {
             if guard && strict && !self.worth_converting(syls, &r) {
                 continue;
             }
-            let c = self.convert_plain(&r.text, false, false, Around::default(), resyll, variants);
+            let c = self.convert_plain(&r.text, false, false, Around::default(), coda, variants);
             // A guess has to be confirmed by words that cover all of it.
             if let Some(cost) = c.cost.filter(|_| c.covered || !r.optional) {
                 found.push(FoundReading { cost: cost + r.penalty, reading: r.text, candidates: c.whole, attested: c.attested, classes: r.classes, carried: false });
@@ -2115,7 +2164,7 @@ impl Engine {
 
     /// `full`: also build the segments and the old spellings, which the
     /// readings tried for another run do not need.
-    fn convert_plain(&self, run: &str, after_hanja: bool, full: bool, around: Around, resyll: bool, variants: bool) -> Converted {
+    fn convert_plain(&self, run: &str, after_hanja: bool, full: bool, around: Around, coda: Coda, variants: bool) -> Converted {
         let comps = decompose(run);
         let edges = self.edges(&comps, around);
         let paths = self.kbest(&comps, &edges, self.options.max_candidates.max(4));
@@ -2126,7 +2175,7 @@ impl Engine {
             }
         };
         // The best path's renderings are used three times.
-        let best: Vec<Vec<Candidate>> = paths.first().map(|(_, path)| path.iter().map(|&ei| self.render(&comps, &edges[ei], resyll, variants)).collect()).unwrap_or_default();
+        let best: Vec<Vec<Candidate>> = paths.first().map(|(_, path)| path.iter().map(|&ei| self.render(&comps, &edges[ei], coda, variants)).collect()).unwrap_or_default();
         for (n, (_, path)) in paths.iter().enumerate() {
             let mut text = String::new();
             let mut notes = Vec::new();
@@ -2135,7 +2184,7 @@ impl Engine {
                 let r = if n == 0 {
                     &best[k]
                 } else {
-                    rendered = self.render(&comps, &edges[ei], resyll, variants);
+                    rendered = self.render(&comps, &edges[ei], coda, variants);
                     &rendered
                 };
                 text.push_str(&r[0].text);
@@ -2197,7 +2246,7 @@ impl Engine {
                     matches!(e.kind, Kind::Nominal { entry, .. } if crate::jamo::syllable_count(&self.natives[entry as usize].stem) == 1)
                 };
                 for &(_, i) in &alts {
-                    let mut forms = if one_syllable(&edges[i]) || self.is_plural(&edges[i]) { self.render(&comps, &edges[i], resyll, variants) } else { self.render_dict(&comps, &edges[i], resyll, variants) };
+                    let mut forms = if one_syllable(&edges[i]) || self.is_plural(&edges[i]) { self.render(&comps, &edges[i], coda, variants) } else { self.render_dict(&comps, &edges[i], coda, variants) };
                     self.add_past_forms(&edges[i], &mut forms);
                     self.add_absorbed_eu_forms(&edges[i], &mut forms);
                     for c in forms {
@@ -2207,7 +2256,7 @@ impl Engine {
                     }
                 }
                 for &(_, i) in &alts {
-                    for c in self.render(&comps, &edges[i], resyll, variants) {
+                    for c in self.render(&comps, &edges[i], coda, variants) {
                         if !cands.iter().any(|x| x.text == c.text) {
                             cands.push(c);
                         }
@@ -2490,7 +2539,7 @@ impl Engine {
                         kind: Kind::Verb { entry: i as u32, allo: a as u16, ending: idx as u16 },
                     };
                     let surface = compose(&comps);
-                    for c in self.render_dict_as(&comps, &edge, true, self.options.resyllabify, true) {
+                    for c in self.render_dict_as(&comps, &edge, true, self.options.coda, true) {
                         let eu = okurigana::absorbed_eu_form(&n.hanja, &c.text);
                         out.push((c.text, surface.clone()));
                         if let Some(eu) = eu {
@@ -2501,16 +2550,17 @@ impl Engine {
             }
         } else {
             let base = Edge { start: 0, end: n.stem.len(), cost: 0.0, kind: Kind::Nominal { entry: i as u32, particle: None } };
-            out.push((self.render_dict_as(&n.stem, &base, true, self.options.resyllabify, true)[0].text.clone(), compose(&n.stem)));
+            out.push((self.render_dict_as(&n.stem, &base, true, self.options.coda, true)[0].text.clone(), compose(&n.stem)));
             let pron = matches!(n.pos, Pos::Pron | Pos::Bound);
             let last = *n.stem.last().unwrap();
             for (pi, p) in self.particles.iter().enumerate() {
                 if allowed(p.cond, last, pron) {
                     let comps = [n.stem.clone(), p.comps.clone()].concat();
                     let e = Edge { start: 0, end: comps.len(), cost: 0.0, kind: Kind::Nominal { entry: i as u32, particle: Some(pi as u16) } };
-                    out.push((self.render_dict_as(&comps, &e, true, self.options.resyllabify, true)[0].text.clone(), compose(&comps)));
+                    out.push((self.render_dict_as(&comps, &e, true, self.options.coda, true)[0].text.clone(), compose(&comps)));
                     // Text may be written either way, whatever this reader's own setting is.
-                    let other = self.nominal_written(n, &p.comps, !self.options.resyllabify);
+                    let alt = if self.options.coda.carries_written() { Coda::Entry } else { Coda::Carry };
+                    let other = self.nominal_written(n, &p.comps, alt);
                     if other != out.last().unwrap().0 {
                         out.push((other, compose(&comps)));
                     }
@@ -2520,17 +2570,25 @@ impl Engine {
         out
     }
 
-    /// A noun in Hanja with its particle, the written consonant moved into a
-    /// following ㅇ when `carry` is set: 事슬, else 事ㅅ을.
-    fn nominal_written(&self, n: &Native, after: &[char], carry: bool) -> String {
+    /// A noun in Hanja with its particle, applying `coda`: 事슬 (Carry),
+    /// 人미 / 家베 (Simplified), or 事ㅅ을 / 人이 (Entry).
+    pub(super) fn nominal_written(&self, n: &Native, after: &[char], coda: Coda) -> String {
         let tail = &n.stem[n.cover..];
-        let carried = [tail, after].concat();
-        let moved = resyllabify(&carried);
-        if carry && moved.len() < carried.len() {
-            format!("{}{}", n.hanja, compose(&moved))
-        } else {
-            format!("{}{}{}", n.hanja, compose(tail), compose(after))
+        if !tail.is_empty() {
+            let carried = [tail, after].concat();
+            let moved = resyllabify(&carried);
+            if coda.carries_written() && moved.len() < carried.len() {
+                return format!("{}{}", n.hanja, compose(&moved));
+            }
+            return format!("{}{}{}", n.hanja, compose(tail), compose(after));
         }
+        if coda.carries_all() && !self.is_sino_word(n) && after.first() == Some(&'ᄋ') {
+            if let Some(t) = carryable_coda(&n.stem) {
+                let moved = resyllabify(&[&[t], after].concat());
+                return format!("{}{}", n.hanja, compose(&moved));
+            }
+        }
+        format!("{}{}", n.hanja, compose(after))
     }
 
     /// All (written, surface, lemma) triples.
@@ -2543,6 +2601,13 @@ impl Engine {
         }
         out
     }
+}
+
+/// The final coda consonant of `stem` that can carry into a following ㅇ
+/// syllable (neither silent ㅎ nor velar nasal ㅇ).
+fn carryable_coda(stem: &[char]) -> Option<char> {
+    let &t = stem.last()?;
+    (is_t(t) && t != 'ᇂ' && t_to_l(t).is_some()).then_some(t)
 }
 
 fn is_hanja(c: char) -> bool {
@@ -2713,10 +2778,15 @@ impl Engine {
     /// [`Engine::forms_of`] (or `variant_forms`) of entry `i`, listed once.
     fn cached_forms(&self, i: usize, variants: bool) -> std::sync::Arc<Vec<(String, String)>> {
         let o = &self.options;
+        let coda_bits = match o.coda {
+            Coda::Entry => 0u8,
+            Coda::Always => 1,
+            Coda::Carry => 2,
+            Coda::Simplified => 3,
+        };
         let spelling = (o.style == Style::Morpheme) as u8
             | (o.fragment == Fragment::Letter) as u8 * 2
-            | (o.coda_always as u8) * 4
-            | (o.resyllabify as u8) * 8
+            | coda_bits * 4
             | (o.hada_kun as u8) * 16
             | (o.old_ha as u8) * 32;
         {
@@ -2962,9 +3032,45 @@ lemma\twritten\tpos\tclass\tsource\tcount
 
     #[test]
     fn resyllabified_coda() {
-        let e = eng(Options { resyllabify: true, ..Options::default() });
+        let e = eng(Options { coda: Coda::Carry, ..Options::default() });
         any(&e, "있으면", "在쓰면");
         any(&e, "있어서", "在써서");
+    }
+
+    #[test]
+    fn simplified_coda_carries_stems_and_nouns() {
+        let native = "lemma\twritten\tpos\tclass\tsource\tcount\n\
+                      있다\t有다\tadj\t\teditorial\t20\n\
+                      읽다\t讀다\tverb\t\teditorial\t20\n\
+                      없다\t無다\tadj\t\teditorial\t20\n\
+                      좋다\t好다\tadj\t\teditorial\t20\n\
+                      보다\t見다\tverb\t\teditorial\t20\n\
+                      사람\t人\tnoun\t\teditorial\t20\n\
+                      집\t家\tnoun\t\teditorial\t20\n\
+                      물\t水\tnoun\t\teditorial\t20\n\
+                      것\t事ㅅ\tbound\t\teditorial\t20\n\
+                      방\t房\tnoun\t\teditorial\t20\n";
+        let (e, errs) = Engine::new(&[("t", native)], &[], Options { coda: Coda::Simplified, ..Options::default() });
+        assert!(errs.is_empty(), "{errs:?}");
+        assert_eq!(first(&e, "있으면"), "有쓰면");
+        assert_eq!(first(&e, "있네요"), "有네요");
+        assert_eq!(first(&e, "읽어"), "讀거");
+        assert_eq!(first(&e, "없으면"), "無스면");
+        assert_eq!(first(&e, "좋아"), "好아");
+        assert_eq!(first(&e, "봤어요"), "見써요");
+        assert_eq!(first(&e, "봤다"), "見ㅆ다");
+        assert_eq!(first(&e, "사람이"), "人미");
+        assert_eq!(first(&e, "사람도"), "人도");
+        assert_eq!(first(&e, "집에"), "家베");
+        assert_eq!(first(&e, "물을"), "水를");
+        assert_eq!(first(&e, "것을"), "事슬");
+        assert_eq!(first(&e, "방에"), "房에");
+        // Reading back works under both Simplified and Entry defaults.
+        let plain = Engine::new(&[("t", native)], &[], Options::default()).0;
+        for (w, s) in [("有쓰면", "있으면"), ("讀거", "읽어"), ("無스면", "없으면"), ("見써요", "봤어요"), ("人미", "사람이"), ("家베", "집에"), ("水를", "물을"), ("事슬", "것을")] {
+            assert_eq!(e.read(w), s, "simplified read {w}");
+            assert_eq!(plain.read(w), s, "entry read {w}");
+        }
     }
 
     #[test]
@@ -3017,15 +3123,15 @@ lemma\twritten\tpos\tclass\tsource\tcount
     #[test]
     fn read_back_follows_options_changed_later() {
         // The site changes the options of a running engine.
-        let mut e = eng(Options { resyllabify: true, ..Options::default() });
+        let mut e = eng(Options { coda: Coda::Carry, ..Options::default() });
         let fresh = eng(Options::default()).read("難ㅂ어");
         assert_eq!(fresh, "어려워");
         let _ = e.read("難ㅂ어");
-        e.options.resyllabify = false;
+        e.options.coda = Coda::Entry;
         assert_eq!(e.read("難ㅂ어"), fresh);
-        e.options.resyllabify = true;
+        e.options.coda = Coda::Carry;
         e.options.style = Style::Morpheme;
-        let morph = eng(Options { resyllabify: true, style: Style::Morpheme, ..Options::default() });
+        let morph = eng(Options { coda: Coda::Carry, style: Style::Morpheme, ..Options::default() });
         assert_eq!(e.read("難ㅂ어"), morph.read("難ㅂ어"));
     }
 

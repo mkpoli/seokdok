@@ -216,18 +216,20 @@ internal sealed class ConversionPage : Page
             Choice(new[] { "有다", "在다", "在ㅆ다" }, Array.IndexOf(itdas, Settings.Str("conversion.itda")),
                 i => Change(itda, Be, Settings.Patch("conversion.itda", itdas[i]))));
 
-        var final = L("動詞의 받침을 漢字 뒤에 적기", "Write the verb's final consonant after the Hanja");
+        string[] codas = { "entry", "always", "carry", "simplified" };
+        var coda = L("末音添記 方式", "Final consonant (末音添記)");
         yield return Card(
-            final, null,
-            Examples.Line("먹으면", "final.off", "final.on"),
-            Toggle(Settings.Bool("conversion.coda_always"), on => Change(final, Eat, Settings.Patch("conversion.coda_always", on))));
-
-        var carried = L("받침을 다음 字로 넘기기", "Carry the consonant into the next syllable");
-        yield return Card(
-            carried,
-            L("漢字 뒤에 따로 적힌 받침을 ㅇ 자리로 옮깁니다: 見ㅆ어요 → 見써요, 事ㅅ을 → 事슬.", "Moves a consonant written after Hanja into a following ㅇ: 見ㅆ어요 becomes 見써요, 事ㅅ을 becomes 事슬."),
-            Examples.Line("봤어요", "carry.off", "carry.on"),
-            Toggle(Settings.Bool("conversion.resyllabify"), on => Change(carried, Past, Settings.Patch("conversion.resyllabify", on))));
+            coda,
+            L("訓讀 漢字 뒤의 받침과 ㅇ 省略 規則을 고릅니다. 簡素化·ㅇ 省略은 있으면 → 有쓰면, 사람이 → 人미처럼 連綴합니다.", "Chooses how stem-final consonants and ㅇ-omission are written after 訓讀 Hanja. Simplified carries every stem final into a following ㅇ (有쓰면, 人미)."),
+            Examples.Line("있으면", "coda.entry", "coda.always", "coda.simplified"),
+            Choice(new[]
+            {
+                L("辭典대로 (有으면, 見ㅆ어요)", "Entry default (有으면, 見ㅆ어요)"),
+                L("받침 늘 쓰기 (有ㅆ으면, 知ㄹ고)", "Always write final (有ㅆ으면, 知ㄹ고)"),
+                L("적힌 받침 넘기기 (見써요, 事슬)", "Carry written final (見써요, 事슬)"),
+                L("簡素化·ㅇ 省略 (有쓰면, 人미)", "Simplified · omit ㅇ (有쓰면, 人미)"),
+            }, Math.Max(0, Array.IndexOf(codas, Settings.Str("conversion.coda"))),
+                i => Change(coda, Eat, Settings.Patch("conversion.coda", codas[i]))));
     }
 
 }
@@ -573,8 +575,7 @@ internal sealed class MenuPage : Page
         ("hada_kun", L("하다·되다를 漢字로", "하다 and 되다 in Hanja"), L("變換 › 하를 적는 法", "Conversion › How 하 is written")),
         ("style", L("語尾 그대로", "The whole ending"), L("變換 › 漢字 뒤의 語尾", "Conversion › The ending after a Hanja verb")),
         ("fragment", L("남는 母音도 字母로", "With the vowel as a letter"), L("變換 › 漢字 뒤의 語尾", "Conversion › The ending after a Hanja verb")),
-        ("coda_always", L("動詞의 받침을 漢字 뒤에 적기", "Write the verb's final consonant after the Hanja"), L("變換", "Conversion")),
-        ("resyllabify", L("받침을 다음 字로 넘기기", "Carry the consonant into the next syllable"), L("變換", "Conversion")),
+        ("coda", L("末音添記 方式", "Final consonant (末音添記)"), L("變換", "Conversion")),
         ("old_clusters", L("現代 字母를 이어 옛 겹字母로", "Join modern letters into old clusters"), L("入力", "Typing")),
     };
 

@@ -1931,12 +1931,7 @@ impl Engine {
                             // The carried form is found on the dictionary
                             // spelling; with carry on, the reading was rendered
                             // already carried.
-                            let base = if self.options.coda.carries_written() {
-                                self.convert_plain(&f.reading, false, false, Around::default(), Coda::Entry, true).whole
-                            } else {
-                                f.candidates
-                            };
-                            let (cands, carried) = carried_first(base);
+                            let (cands, carried) = self.carried_candidates(&f.reading, f.candidates);
                             f.candidates = cands;
                             f.carried = carried;
                         }
@@ -1999,12 +1994,17 @@ impl Engine {
         // reading.
         if !era_carry && !self.options.sino_only && best_cost > CARRY_WORTH && crate::jamo::syllable_count(&comps) <= CARRY_MAX_UNITS && !self.word_then_tail(&comps) && has_carry(run) {
             if let Some(syls) = parse(run) {
-                let found = self.read_as(&syls, CARRY, false, MAX_READINGS_MODERN, false, Coda::Entry, true);
+                let read_coda = if self.options.coda == Coda::Simplified { Coda::Simplified } else { Coda::Entry };
+                let found = self.read_as(&syls, CARRY, false, MAX_READINGS_MODERN, false, read_coda, true);
                 if let Some(f) = found.first() {
                     let lead = f.cost < best_cost;
                     let behind = f.cost <= best_cost + CARRY_BEHIND;
                     if lead || behind {
-                        let (mut add, carried) = carried_first(f.candidates.clone());
+                        let (mut add, carried) = if self.options.coda == Coda::Simplified {
+                            self.carried_candidates(&f.reading, f.candidates.clone())
+                        } else {
+                            carried_first(f.candidates.clone())
+                        };
                         add.truncate(ERA_EXTRA);
                         if carried && !add.is_empty() {
                             if lead {
@@ -2044,6 +2044,30 @@ impl Engine {
             }
         }
         (whole, segments)
+    }
+
+    /// Orders carried forms ahead of their dictionary spellings for a recovered
+    /// reading, and reports whether any candidate actually carries a coda.
+    fn carried_candidates(&self, reading: &str, candidates: Vec<Candidate>) -> (Vec<Candidate>, bool) {
+        if self.options.coda == Coda::Simplified {
+            let entry = self.convert_plain(reading, false, false, Around::default(), Coda::Entry, true).whole;
+            let simplified_carried = candidates
+                .iter()
+                .any(|c| c.note != "variant" && !entry.iter().any(|e| e.note != "variant" && e.text == c.text));
+            let (entry_cands, entry_carried) = carried_first(entry);
+            let mut out = candidates;
+            for c in entry_cands {
+                if !out.iter().any(|x| x.text == c.text) {
+                    out.push(c);
+                }
+            }
+            (out, simplified_carried || entry_carried)
+        } else if self.options.coda == Coda::Carry {
+            let base = self.convert_plain(reading, false, false, Around::default(), Coda::Entry, true).whole;
+            carried_first(base)
+        } else {
+            carried_first(candidates)
+        }
     }
 
     /// A run with old letters: what its modern readings convert to, with the
@@ -3049,7 +3073,8 @@ lemma\twritten\tpos\tclass\tsource\tcount
                       집\t家\tnoun\t\teditorial\t20\n\
                       물\t水\tnoun\t\teditorial\t20\n\
                       것\t事ㅅ\tbound\t\teditorial\t20\n\
-                      방\t房\tnoun\t\teditorial\t20\n";
+                      방\t房\tnoun\t\teditorial\t20\n\
+                      밤\t夜\tnoun\t\teditorial\t20\n";
         let (e, errs) = Engine::new(&[("t", native)], &[], Options { coda: Coda::Simplified, ..Options::default() });
         assert!(errs.is_empty(), "{errs:?}");
         assert_eq!(first(&e, "있으면"), "有쓰면");
@@ -3065,6 +3090,12 @@ lemma\twritten\tpos\tclass\tsource\tcount
         assert_eq!(first(&e, "물을"), "水를");
         assert_eq!(first(&e, "것을"), "事슬");
         assert_eq!(first(&e, "방에"), "房에");
+        // Carried inputs recover the same Simplified spellings.
+        assert_eq!(first(&e, "바미"), "夜미");
+        assert_eq!(first(&e, "바메서"), "夜메서");
+        assert_eq!(first(&e, "사라미"), "人미");
+        assert_eq!(first(&e, "지베서"), "家베서");
+        assert_eq!(first(&e, "거슬"), "事슬");
         // Reading back works under both Simplified and Entry defaults.
         let plain = Engine::new(&[("t", native)], &[], Options::default()).0;
         for (w, s) in [("有쓰면", "있으면"), ("讀거", "읽어"), ("無스면", "없으면"), ("見써요", "봤어요"), ("人미", "사람이"), ("家베", "집에"), ("水를", "물을"), ("事슬", "것을")] {

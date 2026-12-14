@@ -556,7 +556,10 @@ internal sealed class MenuPage : Page
 
     protected override void Build()
     {
-        chosen = Settings.List("windows.menu_items");
+        chosen = Settings.List("windows.menu_items")
+            .Select(k => k is "coda_always" or "resyllabify" ? "coda" : k)
+            .Distinct()
+            .ToList();
         var icon = Product.HasKun ? "釋" : "混";
         Add(Caption(L($"作業 표시줄의 {icon} 아이콘을 右클릭하면 나오는 메뉴에 보일 것을 고릅니다. 값은 메뉴에서 바로 바꿉니다.", $"Choose what appears when you right-click the {icon} icon on the taskbar. Each entry changes its setting right there.")));
         Add(Section(L("자주 쓰는 것", "Common")));

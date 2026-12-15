@@ -48,6 +48,17 @@ test('the 있다 setting is labelled in both languages', () => {
   expect(plain(t().options.itda)).toBe('있다의 표기')
 })
 
+test('the 末音添記 coda setting is labelled in both languages', () => {
+  for (const lang of ['ko', 'en']) {
+    setLang(lang)
+    for (const key of ['coda', 'codaTip', 'codaEntry', 'codaAlways', 'codaCarry', 'codaSimplified']) {
+      expect(plain(t().options[key])).not.toMatch(/[{}|]/)
+    }
+  }
+  setLang('ko')
+  expect(plain(t().options.coda)).toBe('말음첨기 방식')
+})
+
 test('a final or vowel jamo after a mark joins the reading', () => {
   expect(reading('{古|예}ㅅ{韓㐎|한글}')).toBe('옛한글')
   expect(reading('{不|안}ㅎ았다')).toBe('않았다')

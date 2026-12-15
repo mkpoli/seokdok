@@ -181,8 +181,8 @@ struct Config: Codable, Equatable {
         var script = Product.defaultScript
         var style = "surface"
         var fragment = "absorb"
-        var codaAlways = false
-        var resyllabify = false
+        /// "entry", "always", "carry" or "simplified".
+        var coda = "entry"
         var hadaKun = false
         /// "有", "在" or "在ㅆ".
         var itda = "有"

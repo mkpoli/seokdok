@@ -4,13 +4,14 @@
   import { engine, status } from '../lib/engine.svelte.js'
   import { DEFAULTS } from '../lib/options.svelte.js'
 
-  const SAMPLE = '그래서 있으면 봤어요'
+  const SAMPLE = '그래서 있으면 봤어요 사람이 것을'
   const VARIANTS = [
     ['surface', {}],
     ['morpheme', { style: 'morpheme' }],
     ['letter', { fragment: 'letter' }],
-    ['coda', { codaAlways: true }],
-    ['resyllabify', { codaAlways: true, resyllabify: true }],
+    ['codaAlways', { coda: 'always' }],
+    ['codaCarry', { coda: 'carry' }],
+    ['codaSimplified', { coda: 'simplified' }],
   ]
   let rows = $state([])
 

@@ -82,8 +82,7 @@ class SettingsActivity : Activity() {
         if (hasKun) {
             column.addView(choice(R.string.style, R.array.style_labels, "conversion.style", listOf("surface", "morpheme")))
             column.addView(choice(R.string.fragment, R.array.fragment_labels, "conversion.fragment", listOf("absorb", "letter")))
-            column.addView(toggle(R.string.coda_always, "conversion.coda_always"))
-            column.addView(toggle(R.string.resyllabify, "conversion.resyllabify"))
+            column.addView(choice(R.string.coda, R.array.coda_labels, "conversion.coda", listOf("entry", "always", "carry", "simplified")))
             column.addView(toggle(R.string.hada_kun, "conversion.hada_kun"))
             column.addView(choice(R.string.itda, R.array.itda_labels, "conversion.itda", listOf("有", "在", "在ㅆ")))
         }

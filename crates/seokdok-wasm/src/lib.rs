@@ -10,7 +10,7 @@
 //! ```
 
 use seokdok_core::dubeolsik;
-use seokdok_core::{Engine as Core, Fragment, Itda, Options, Style};
+use seokdok_core::{Coda, Engine as Core, Fragment, Itda, Options, Style};
 use serde_json::{json, Value};
 use wasm_bindgen::prelude::*;
 
@@ -76,8 +76,8 @@ impl Engine {
     }
 
     /// Set options from a JSON object: `{ style: "surface"|"morpheme",
-    /// fragment: "absorb"|"letter", codaAlways, resyllabify, hadaKun,
-    /// itda: "有"|"在"|"在ㅆ", oldHa,
+    /// fragment: "absorb"|"letter", coda: "entry"|"always"|"carry"|"simplified",
+    /// hadaKun, itda: "有"|"在"|"在ㅆ", oldHa,
     /// sinoOnly, maxCandidates }`. Missing keys keep their value.
     #[wasm_bindgen(js_name = setOptions)]
     pub fn set_options(&mut self, json: &str) -> Result<(), JsError> {
@@ -89,11 +89,24 @@ impl Engine {
         if let Some(s) = v.get("fragment").and_then(Value::as_str) {
             o.fragment = if s == "letter" { Fragment::Letter } else { Fragment::Absorb };
         }
-        if let Some(b) = v.get("codaAlways").and_then(Value::as_bool) {
-            o.coda_always = b;
-        }
-        if let Some(b) = v.get("resyllabify").and_then(Value::as_bool) {
-            o.resyllabify = b;
+        if let Some(s) = v.get("coda").and_then(Value::as_str) {
+            o.coda = match s {
+                "always" => Coda::Always,
+                "carry" => Coda::Carry,
+                "simplified" => Coda::Simplified,
+                _ => Coda::Entry,
+            };
+        } else if v.get("codaAlways").is_some() || v.get("resyllabify").is_some() {
+            let cur_ca = matches!(o.coda, Coda::Always | Coda::Simplified);
+            let cur_rs = matches!(o.coda, Coda::Carry | Coda::Simplified);
+            let ca = v.get("codaAlways").and_then(Value::as_bool).unwrap_or(cur_ca);
+            let rs = v.get("resyllabify").and_then(Value::as_bool).unwrap_or(cur_rs);
+            o.coda = match (ca, rs) {
+                (true, true) => Coda::Simplified,
+                (true, false) => Coda::Always,
+                (false, true) => Coda::Carry,
+                (false, false) => Coda::Entry,
+            };
         }
         if let Some(b) = v.get("hadaKun").and_then(Value::as_bool) {
             o.hada_kun = b;

@@ -306,8 +306,12 @@
               <label class="ui-field"><input class="ui-radio" type="radio" bind:group={options.fragment} value="absorb" />{@html r(t().options.absorb)}</label>
               <label class="ui-field"><input class="ui-radio" type="radio" bind:group={options.fragment} value="letter" />{@html r(t().options.letter)}</label>
             </div>
-            <label class="ui-field"><input class="ui-check" type="checkbox" bind:checked={options.codaAlways} />{@html r(t().options.coda)}</label>
-            <label class="ui-field"><input class="ui-check" type="checkbox" bind:checked={options.resyllabify} />{@html r(t().options.resyllabify)}</label>
+            <div class="group" role="radiogroup" aria-label={plain(t().options.coda)} title={plain(t().options.codaTip)}>
+              <span class="group-label">{@html r(t().options.coda)}</span>
+              {#each [['entry', t().options.codaEntry], ['always', t().options.codaAlways], ['carry', t().options.codaCarry], ['simplified', t().options.codaSimplified]] as [value, label]}
+                <label class="ui-field"><input class="ui-radio" type="radio" bind:group={options.coda} {value} />{@html r(label)}</label>
+              {/each}
+            </div>
             <label class="ui-field"><input class="ui-check" type="checkbox" bind:checked={options.hadaKun} />{@html r(t().options.hada)}</label>
             <div class="pair" role="radiogroup" aria-label={plain(t().options.itda)} title={plain(t().options.itdaTip)}>
               <span>{@html r(t().options.itda)}</span>
@@ -707,6 +711,16 @@
     align-items: center;
     flex-wrap: wrap;
     gap: var(--s-1) var(--s-4);
+  }
+  .opts-body .group {
+    display: grid;
+    gap: var(--s-1);
+    margin: var(--s-1) 0;
+  }
+  .opts-body .group-label {
+    color: var(--c-muted);
+    font-weight: 700;
+    font-size: 12px;
   }
   .tools {
     display: flex;

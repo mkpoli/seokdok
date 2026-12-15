@@ -11,7 +11,7 @@
   "menu_conversion": "音讀 / Conversion",
   "scripts": ["sino_only", "hangul_only"],
   "default_script": "sino_only",
-  "hidden_settings": ["style", "fragment", "coda_always", "resyllabify", "hada_kun", "itda", "kun_words"],
+  "hidden_settings": ["style", "fragment", "coda", "hada_kun", "itda", "kun_words"],
   "windows": {
     "clsid": "03459DBD-7699-41C0-838C-B0FC5DE305F2",
     "profile": "71F024CC-14F4-4154-AA13-2C938659440C",

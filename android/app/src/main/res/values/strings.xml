@@ -32,8 +32,7 @@
     <string name="script">文字 · Script</string>
     <string name="style">表記 · Style</string>
     <string name="fragment">남은 母音 · Leftover vowel</string>
-    <string name="coda_always">받침 늘 쓰기 · Always write the final consonant</string>
-    <string name="resyllabify">連音 · Move a final consonant onto a following ㅇ</string>
+    <string name="coda">末音添記 方式 · Final consonant</string>
     <string name="hada_kun">하다·되다를 漢字로 · Hanja for 하다 and 되다</string>
     <string name="itda">있다의 表記 · Spelling of 있다</string>
     <string name="old_ha">하 → ᄒᆞ 優先 · Old spelling of 하 first (하고 → ᄒᆞ고)</string>
@@ -73,5 +72,11 @@
     <string-array name="fragment_labels">
         <item>漢字가 머금음 · Absorb (見라)</item>
         <item>글자로 · Letter (見ㅏ라)</item>
+    </string-array>
+    <string-array name="coda_labels">
+        <item>辭典대로 · Entry default (有으면, 見ㅆ어요)</item>
+        <item>받침 늘 쓰기 · Always write final (有ㅆ으면, 知ㄹ고)</item>
+        <item>적힌 받침 넘기기 · Carry written (見써요, 事슬)</item>
+        <item>簡素化·ㅇ 省略 · Simplified (有쓰면, 人미)</item>
     </string-array>
 </resources>

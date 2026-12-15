@@ -1,7 +1,7 @@
 //! Every example in docs/orthography.md must be produced by the engine with
 //! the shipped dictionaries, as the first candidate or an alternative.
 
-use seokdok_core::{Engine, Fragment, Itda, Options, Style};
+use seokdok_core::{Coda, Engine, Fragment, Itda, Options, Style};
 use std::path::Path;
 
 fn engine(o: Options) -> Engine {
@@ -60,8 +60,8 @@ fn letter_fragments() {
 
 #[test]
 fn coda_options() {
-    check(Options { coda_always: true, ..Options::default() }, &[("있네요", "有ㅆ네요"), ("알고", "知ㄹ고")]);
-    check(Options { resyllabify: true, ..Options::default() }, &[
+    check(Options { coda: Coda::Always, ..Options::default() }, &[("있네요", "有ㅆ네요"), ("알고", "知ㄹ고")]);
+    check(Options { coda: Coda::Carry, ..Options::default() }, &[
         ("있으면", "在쓰면"),
         ("있어서", "在써서"),
         ("봤어요", "見써요"),
@@ -72,12 +72,45 @@ fn coda_options() {
         ("좋아요", "好아요"),
         ("봤다", "見ㅆ다"),
     ]);
-    check(Options { resyllabify: true, coda_always: true, ..Options::default() }, &[("있으면", "有쓰면"), ("봤어요", "見써요")]);
-    let e = engine(Options { resyllabify: true, ..Options::default() });
+    check(Options { coda: Coda::Simplified, ..Options::default() }, &[
+        ("있으면", "有쓰면"),
+        ("있네요", "有네요"),
+        ("먹으면", "食그면"),
+        ("읽어", "讀거"),
+        ("없으면", "無스면"),
+        ("봤어요", "見써요"),
+        ("봤다", "見ㅆ다"),
+        ("것을", "事슬"),
+        ("사람이", "人미"),
+        ("사람도", "人도"),
+        ("집에", "家베"),
+        ("밥을", "飯블"),
+        ("물을", "水를"),
+        ("좋아요", "好아요"),
+    ]);
+    let e = engine(Options { coda: Coda::Carry, ..Options::default() });
+    let simp = engine(Options { coda: Coda::Simplified, ..Options::default() });
     let plain = engine(Options::default());
-    for (written, spoken) in [("見써요", "봤어요"), ("見ㅆ어요", "봤어요"), ("去쓰면", "갔으면"), ("事슬", "것을"), ("事ㅅ을", "것을"), ("在쓰면", "있으면")] {
-        assert_eq!(e.read(written), spoken);
-        assert_eq!(plain.read(written), spoken);
+    for (written, spoken) in [
+        ("見써요", "봤어요"),
+        ("見ㅆ어요", "봤어요"),
+        ("去쓰면", "갔으면"),
+        ("事슬", "것을"),
+        ("事ㅅ을", "것을"),
+        ("在쓰면", "있으면"),
+        ("有쓰면", "있으면"),
+        ("食그면", "먹으면"),
+        ("讀거", "읽어"),
+        ("無스면", "없으면"),
+        ("人미", "사람이"),
+        ("家베", "집에"),
+        ("飯블", "밥을"),
+        ("三시", "셋이"),
+        ("何物시", "무엇이"),
+    ] {
+        assert_eq!(e.read(written), spoken, "carry read {written}");
+        assert_eq!(simp.read(written), spoken, "simplified read {written}");
+        assert_eq!(plain.read(written), spoken, "entry read {written}");
     }
     check(Options { hada_kun: true, ..Options::default() }, &[("안녕하세요", "安寧爲세요"), ("공부하다", "工夫爲다")]);
 }
@@ -110,9 +143,9 @@ fn carried_spellings_keep_the_carry() {
     }
     // The carried spelling leads whether the option writes carried forms by
     // default or not.
-    let carried = engine(Options { resyllabify: true, ..Options::default() });
+    let carried = engine(Options { coda: Coda::Carry, ..Options::default() });
     for (input, want) in [("거슬", "事슬"), ("저거슬", "彼事슬"), ("봐써요", "見써요"), ("이써", "在써")] {
-        assert_eq!(carried.convert(input)[0].text, want, "{input} with resyllabify");
+        assert_eq!(carried.convert(input)[0].text, want, "{input} with carry");
     }
     // 國漢文混用 writes no 訓讀 Hanja, so the carry adds nothing there.
     let sino = engine(Options { sino_only: true, ..Options::default() });
@@ -126,7 +159,7 @@ fn nominals_list_both_tail_spellings() {
     assert!(offers(&e, "것을", "事ㅅ을"));
     assert!(offers(&e, "것을", "事슬"));
     assert!(offers(&e, "이것을", "此事슬"));
-    let carried = engine(Options { resyllabify: true, ..Options::default() });
+    let carried = engine(Options { coda: Coda::Carry, ..Options::default() });
     assert!(offers(&carried, "것을", "事슬"));
     assert!(offers(&carried, "것을", "事ㅅ을"));
 }
@@ -435,10 +468,11 @@ fn verb_variants_keep_the_syllables_of_the_word() {
     }
     // The style options leave the variants as they are.
     for o in [
-        Options { coda_always: true, ..Options::default() },
+        Options { coda: Coda::Always, ..Options::default() },
         Options { style: Style::Morpheme, ..Options::default() },
         Options { fragment: Fragment::Letter, ..Options::default() },
-        Options { resyllabify: true, ..Options::default() },
+        Options { coda: Coda::Carry, ..Options::default() },
+        Options { coda: Coda::Simplified, ..Options::default() },
     ] {
         let e = engine(o);
         for (input, want) in [("가깝고", "近깝고"), ("가까웠다", "近까웠다"), ("마셔라", "飮셔라"), ("바빠", "忙빠")] {
@@ -455,10 +489,11 @@ fn verb_variants_keep_the_syllables_of_the_word() {
 fn reading_variants_does_not_depend_on_the_options() {
     for o in [
         Options::default(),
-        Options { coda_always: true, ..Options::default() },
+        Options { coda: Coda::Always, ..Options::default() },
         Options { style: Style::Morpheme, ..Options::default() },
         Options { fragment: Fragment::Letter, ..Options::default() },
-        Options { resyllabify: true, ..Options::default() },
+        Options { coda: Coda::Carry, ..Options::default() },
+        Options { coda: Coda::Simplified, ..Options::default() },
     ] {
         let e = engine(o.clone());
         for (written, read) in [("近깝고", "가깝고"), ("近까웠다", "가까웠다"), ("忙빠", "바빠"), ("忙빴다", "바빴다")] {

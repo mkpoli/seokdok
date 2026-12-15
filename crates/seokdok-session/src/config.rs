@@ -6,7 +6,7 @@
 //! The file and the settings screens edit the same [`Config`]. Every field has
 //! a default, so a partial or malformed file still loads.
 
-use seokdok_core::{Fragment, Itda, Options, Style};
+use seokdok_core::{Coda, Fragment, Itda, Options, Style};
 use seokdok_product::{Product, CURRENT};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -120,6 +120,17 @@ pub enum FragmentOpt {
     Letter,
 }
 
+/// How a 訓讀 stem's final consonant (末音添記) is written after Hanja.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CodaOpt {
+    #[default]
+    Entry,
+    Always,
+    Carry,
+    Simplified,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Layout {
@@ -184,18 +195,73 @@ impl Default for Input {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Conversion {
     pub style: StyleOpt,
     pub fragment: FragmentOpt,
-    pub coda_always: bool,
-    pub resyllabify: bool,
+    pub coda: CodaOpt,
     pub hada_kun: bool,
     pub itda: ItdaOpt,
     pub old_ha: bool,
     pub script: Script,
     pub max_candidates: usize,
+}
+
+impl<'de> Deserialize<'de> for Conversion {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(default)]
+        struct Raw {
+            style: StyleOpt,
+            fragment: FragmentOpt,
+            coda: Option<CodaOpt>,
+            coda_always: Option<bool>,
+            resyllabify: Option<bool>,
+            hada_kun: bool,
+            itda: ItdaOpt,
+            old_ha: bool,
+            script: Script,
+            max_candidates: usize,
+        }
+        impl Default for Raw {
+            fn default() -> Self {
+                let d = Conversion::default();
+                Raw {
+                    style: d.style,
+                    fragment: d.fragment,
+                    coda: None,
+                    coda_always: None,
+                    resyllabify: None,
+                    hada_kun: d.hada_kun,
+                    itda: d.itda,
+                    old_ha: d.old_ha,
+                    script: d.script,
+                    max_candidates: d.max_candidates,
+                }
+            }
+        }
+        let r = Raw::deserialize(deserializer)?;
+        let coda = match r.coda {
+            Some(c) => c,
+            None if r.coda_always.is_some() || r.resyllabify.is_some() => match (r.coda_always.unwrap_or(false), r.resyllabify.unwrap_or(false)) {
+                (true, true) => CodaOpt::Simplified,
+                (true, false) => CodaOpt::Always,
+                (false, true) => CodaOpt::Carry,
+                (false, false) => CodaOpt::Entry,
+            },
+            None => CodaOpt::Entry,
+        };
+        Ok(Conversion {
+            style: r.style,
+            fragment: r.fragment,
+            coda,
+            hada_kun: r.hada_kun,
+            itda: r.itda,
+            old_ha: r.old_ha,
+            script: r.script,
+            max_candidates: r.max_candidates,
+        })
+    }
 }
 
 impl Default for Conversion {
@@ -204,8 +270,7 @@ impl Default for Conversion {
         Conversion {
             style: StyleOpt::Surface,
             fragment: FragmentOpt::Absorb,
-            coda_always: o.coda_always,
-            resyllabify: o.resyllabify,
+            coda: CodaOpt::Entry,
             hada_kun: o.hada_kun,
             itda: ItdaOpt::Yu,
             old_ha: o.old_ha,
@@ -283,8 +348,12 @@ impl Config {
                 FragmentOpt::Absorb => Fragment::Absorb,
                 FragmentOpt::Letter => Fragment::Letter,
             },
-            coda_always: c.coda_always,
-            resyllabify: c.resyllabify,
+            coda: match c.coda {
+                CodaOpt::Entry => Coda::Entry,
+                CodaOpt::Always => Coda::Always,
+                CodaOpt::Carry => Coda::Carry,
+                CodaOpt::Simplified => Coda::Simplified,
+            },
             hada_kun: c.hada_kun,
             itda: match c.itda {
                 ItdaOpt::Yu => Itda::Yu,
@@ -328,11 +397,8 @@ impl Config {
         if product.hides("fragment") {
             c.fragment = FragmentOpt::Absorb;
         }
-        if product.hides("coda_always") {
-            c.coda_always = d.coda_always;
-        }
-        if product.hides("resyllabify") {
-            c.resyllabify = d.resyllabify;
+        if product.hides("coda") {
+            c.coda = CodaOpt::Entry;
         }
         if product.hides("hada_kun") {
             c.hada_kun = d.hada_kun;
@@ -489,10 +555,12 @@ style = \"{style}\"
 #   absorb = the Hanja absorbs it: 見라
 #   letter = written as a letter: 見ㅏ라
 fragment = \"{fragment}\"
-# Write the final consonant of every consonant-final 訓讀 stem.  (true | false)
-coda_always = {coda}
-# Write a final consonant as the onset of a following ㅇ syllable.  (true | false)
-resyllabify = {resyl}
+# How a 訓讀 stem's final consonant (末音添記) is written after Hanja.
+#   entry      = follow each dictionary entry: 在ㅆ으면, 見ㅆ어요, 事ㅅ을, 有으면, 人이
+#   always     = always write a stem's single final consonant: 有ㅆ으면, 知ㄹ고
+#   carry      = carry written consonants into a following ㅇ: 在쓰면, 見써요, 事슬
+#   simplified = 한글 간소화 방안 / ㅇ-omission: 有쓰면, 食그면, 讀거, 人미, 見써요, 事슬
+coda = \"{coda}\"
 # Hanja for the auxiliaries after a word: 爲 for 하다, 成 for 되다.  (true | false)
 hada_kun = {hada}
 # The spelling of 있다 listed first; the others stay offered.
@@ -525,8 +593,7 @@ max_candidates = {max}
 #   space_converts   = input.space_converts
 #   style            = 形態式: conversion.style
 #   fragment         = leftover vowel as a letter: conversion.fragment
-#   coda_always      = conversion.coda_always
-#   resyllabify      = conversion.resyllabify
+#   coda             = conversion.coda
 #   hada_kun         = conversion.hada_kun
 menu_items = {menu_items}
 # How the candidate window looks.
@@ -563,8 +630,12 @@ candidate_theme = \"{candidate_theme}\"
             },
             style = style,
             fragment = fragment,
-            coda = c.coda_always,
-            resyl = c.resyllabify,
+            coda = match c.coda {
+                CodaOpt::Entry => "entry",
+                CodaOpt::Always => "always",
+                CodaOpt::Carry => "carry",
+                CodaOpt::Simplified => "simplified",
+            },
             hada = c.hada_kun,
             itda = itda,
             old_ha = c.old_ha,
@@ -762,7 +833,7 @@ mod product_tests {
     #[test]
     fn eumdok_reads_a_file_with_kun_settings_as_plain_mixed_script() {
         let mut c: Config = toml::from_str(
-            "[conversion]\nstyle = \"morpheme\"\nfragment = \"letter\"\ncoda_always = true\nresyllabify = true\nhada_kun = true\nitda = \"在\"\nscript = \"seokdok\"\nold_ha = true\nmax_candidates = 20\n",
+            "[conversion]\nstyle = \"morpheme\"\nfragment = \"letter\"\ncoda = \"simplified\"\nhada_kun = true\nitda = \"在\"\nscript = \"seokdok\"\nold_ha = true\nmax_candidates = 20\n",
         )
         .unwrap();
         c.keep_to(&EUMDOK);
@@ -772,7 +843,7 @@ mod product_tests {
 
     #[test]
     fn seokdok_keeps_every_setting_it_reads() {
-        let text = "[conversion]\nstyle = \"morpheme\"\nfragment = \"letter\"\ncoda_always = true\nresyllabify = true\nhada_kun = true\nitda = \"在\"\nscript = \"seokdok\"\n";
+        let text = "[conversion]\nstyle = \"morpheme\"\nfragment = \"letter\"\ncoda = \"simplified\"\nhada_kun = true\nitda = \"在\"\nscript = \"seokdok\"\n";
         let mut c: Config = toml::from_str(text).unwrap();
         let before = c.clone();
         c.keep_to(&SEOKDOK);
@@ -791,7 +862,7 @@ mod product_tests {
         let mut c = Config::default();
         c.conversion.script = Script::SinoOnly;
         let text = c.documented_toml_for(&EUMDOK);
-        for gone in ["釋", "訓讀", "\nstyle =", "fragment =", "coda_always =", "resyllabify =", "hada_kun =", "itda =", "#   style", "#   fragment", "#   hada_kun", "爲", "在"] {
+        for gone in ["釋", "訓讀", "\nstyle =", "fragment =", "coda =", "hada_kun =", "itda =", "#   style", "#   fragment", "#   coda ", "#   hada_kun", "爲", "在"] {
             assert!(!text.contains(gone), "{gone}\n{text}");
         }
         assert!(text.contains("# eumdok configuration"));
@@ -825,13 +896,18 @@ mod tests {
         assert_eq!(c.input.keys, ModeKeys::default());
         assert_eq!(c.conversion.style, StyleOpt::Morpheme);
         assert_eq!(c.conversion.fragment, FragmentOpt::Letter);
-        assert!(c.conversion.coda_always && c.conversion.hada_kun && !c.conversion.resyllabify);
+        assert_eq!(c.conversion.coda, CodaOpt::Always);
+        assert!(c.conversion.hada_kun);
         assert!(c.conversion.old_ha);
         assert_eq!(c.conversion.itda, ItdaOpt::Jae);
         assert_eq!(c.engine_options().itda, Itda::Jae);
         assert_eq!(Config::default().engine_options().itda, Itda::Yu);
         assert_eq!(c.conversion.script, Script::SinoOnly);
         assert_eq!(c.conversion.max_candidates, 20);
+        // Legacy boolean combinations migrate cleanly to the unified coda option.
+        assert_eq!(Config::parse("[conversion]\ncoda_always = true\nresyllabify = true\n").conversion.coda, CodaOpt::Simplified);
+        assert_eq!(Config::parse("[conversion]\nresyllabify = true\n").conversion.coda, CodaOpt::Carry);
+        assert_eq!(Config::parse("[conversion]\ncoda = \"carry\"\ncoda_always = true\n").conversion.coda, CodaOpt::Carry);
     }
 
     fn non_default() -> Config {
@@ -855,8 +931,7 @@ mod tests {
             conversion: Conversion {
                 style: StyleOpt::Morpheme,
                 fragment: FragmentOpt::Letter,
-                coda_always: true,
-                resyllabify: true,
+                coda: CodaOpt::Simplified,
                 hada_kun: true,
                 itda: ItdaOpt::JaeCoda,
                 old_ha: true,
@@ -930,7 +1005,8 @@ mod tests {
         let o = non_default().engine_options();
         assert_eq!(o.style, Style::Morpheme);
         assert_eq!(o.fragment, Fragment::Letter);
-        assert!(o.coda_always && o.resyllabify && o.hada_kun && o.old_ha && !o.sino_only);
+        assert_eq!(o.coda, Coda::Simplified);
+        assert!(o.hada_kun && o.old_ha && !o.sino_only);
         assert_eq!(o.max_candidates, 5);
         let mut sino = non_default();
         sino.conversion.script = Script::SinoOnly;

@@ -7,10 +7,11 @@
 //! seokdok [options] read TEXT…      read 釋讀 text back into Hangul
 //! seokdok [options] add LEMMA WRITTEN POS [CLASS]   add to DIR/user.tsv
 //!
-//! Options: --dict DIR (default ./dict), --morpheme, --letter, --coda,
-//! --resyllabify, --hada, --itda 有|在|在ㅆ, --old-ha (ᄒᆞ first), --sino (音讀 only). Without TEXT, lines are read from stdin.
+//! Options: --dict DIR (default ./dict), --morpheme, --letter,
+//! --coda entry|always|carry|simplified, --hada, --itda 有|在|在ㅆ,
+//! --old-ha (ᄒᆞ first), --sino (音讀 only). Without TEXT, lines are read from stdin.
 
-use seokdok_core::{Engine, Fragment, Itda, Options, Style};
+use seokdok_core::{Coda, Engine, Fragment, Itda, Options, Style};
 use std::io::BufRead;
 use std::path::PathBuf;
 
@@ -28,8 +29,16 @@ fn main() {
             }
             "--morpheme" => o.style = Style::Morpheme,
             "--letter" => o.fragment = Fragment::Letter,
-            "--coda" => o.coda_always = true,
-            "--resyllabify" => o.resyllabify = true,
+            "--coda" => {
+                o.coda = match args.get(i + 1).map(String::as_str) {
+                    Some("entry") => Coda::Entry,
+                    Some("always") => Coda::Always,
+                    Some("carry") => Coda::Carry,
+                    Some("simplified") => Coda::Simplified,
+                    _ => panic!("--coda entry|always|carry|simplified"),
+                };
+                i += 1;
+            }
             "--hada" => o.hada_kun = true,
             "--itda" => {
                 o.itda = match args.get(i + 1).map(String::as_str) {

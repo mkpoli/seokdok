@@ -23,7 +23,7 @@
 //! The plural 들 is also written 等, 們 or 達 (人들 as 人等, 人們, 人達). After a word
 //! that already ends in one of them (我等 우리), the form without 들 comes first.
 
-use super::{Candidate, Edge, Engine, Kind};
+use super::{Candidate, Coda, Edge, Engine, Kind};
 use crate::conj::ending_surfaces;
 use crate::dict::{is_han, Native, Pos, Tail};
 use crate::jamo::{compose, is_l, is_syllable, is_t, is_v};
@@ -270,6 +270,22 @@ impl Engine {
         let n = &self.natives[i];
         let mut out: Vec<(String, String)> =
             self.forms_of(i).into_iter().filter_map(|(w, s)| Some((i_spelling(&w)?, s))).collect();
+        // Simplified nominal carry (셋이 → 三시, 무엇이 → 何物시, 사람이 → 人미)
+        // applies to every non-inflecting 訓讀 entry, including numerals, bound
+        // nouns, and multi-Hanja entries that `eligible` excludes from okurigana.
+        if !n.pos.inflects() && !n.hanja.is_empty() {
+            let pron = matches!(n.pos, Pos::Pron | Pos::Bound);
+            let last = *n.stem.last().unwrap();
+            for p in &self.particles {
+                if allowed(p.cond, last, pron) {
+                    let simplified = self.nominal_written(n, &p.comps, Coda::Simplified);
+                    if simplified != self.nominal_written(n, &p.comps, Coda::Entry) {
+                        let surface = compose(&[n.stem.clone(), p.comps.clone()].concat());
+                        out.push((simplified, surface));
+                    }
+                }
+            }
+        }
         if !eligible(n) {
             return out;
         }
@@ -303,7 +319,7 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::{Fragment, Options, Style};
+    use crate::engine::{Coda, Fragment, Options, Style};
     use std::collections::HashSet;
 
     /// Inflecting words from the dictionaries, regular and irregular; a file
@@ -328,7 +344,7 @@ mod tests {
                     let comps = [al.comps.clone(), end].concat();
                     let kind = Kind::Verb { entry: i as u32, allo: a as u16, ending: idx as u16 };
                     let edge = Edge { start: 0, end: comps.len(), cost: 0.0, kind };
-                    let dict = e.render_dict(&comps, &edge, e.options.resyllabify, true);
+                    let dict = e.render_dict(&comps, &edge, e.options.coda, true);
                     let word = compose(&comps);
                     for c in e.okurigana(&comps, &edge, &dict, true) {
                         f(&c.text, &word, &dict);
@@ -353,8 +369,9 @@ mod tests {
             Options::default(),
             Options { style: Style::Morpheme, ..Options::default() },
             Options { fragment: Fragment::Letter, ..Options::default() },
-            Options { coda_always: true, ..Options::default() },
-            Options { resyllabify: true, ..Options::default() },
+            Options { coda: Coda::Always, ..Options::default() },
+            Options { coda: Coda::Carry, ..Options::default() },
+            Options { coda: Coda::Simplified, ..Options::default() },
         ];
         let mut first: Option<u64> = None;
         let (mut checked, mut bad) = (0usize, Vec::new());

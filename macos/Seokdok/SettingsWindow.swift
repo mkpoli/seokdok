@@ -83,8 +83,12 @@ struct SettingsView: View {
                     Text("漢字에 吸收 / Absorb  (見라)").tag("absorb")
                     Text("字母로 / Letter  (見ㅏ라)").tag("letter")
                 }
-                Toggle("末音添記 늘 / Always write the final consonant  (有ㅆ다)", isOn: $model.config.conversion.codaAlways)
-                Toggle("받침 넘기기 / Resyllabify  (見써요)", isOn: $model.config.conversion.resyllabify)
+                Picker("末音添記 方式 / Final consonant", selection: $model.config.conversion.coda) {
+                    Text("辭典대로 / Entry default  (有으면, 見ㅆ어요)").tag("entry")
+                    Text("받침 늘 쓰기 / Always write final  (有ㅆ으면, 知ㄹ고)").tag("always")
+                    Text("적힌 받침 넘기기 / Carry written  (見써요, 事슬)").tag("carry")
+                    Text("簡素化·ㅇ 省略 / Simplified  (有쓰면, 人미)").tag("simplified")
+                }
                 Toggle("하다·되다를 漢字로 / Hanja for 하다 and 되다", isOn: $model.config.conversion.hadaKun)
                 Picker("있다의 表記 / Spelling of 있다", selection: $model.config.conversion.itda) {
                     Text("有다").tag("有")

@@ -2,7 +2,7 @@
 //! the settings and mode at hand, what choosing one does, and what the icon of
 //! the input indicator shows. `seokdok-tsf` draws these.
 
-use crate::config::{Config, FragmentOpt, Layout, Script, StyleOpt};
+use crate::config::{CodaOpt, Config, FragmentOpt, Layout, Script, StyleOpt};
 use crate::session::Mode;
 use seokdok_product::{Product, CURRENT};
 
@@ -17,13 +17,12 @@ pub enum MenuItem {
     SpaceConverts,
     Style,
     Fragment,
-    CodaAlways,
-    Resyllabify,
+    Coda,
     HadaKun,
 }
 
 impl MenuItem {
-    pub const ALL: [MenuItem; 11] = [
+    pub const ALL: [MenuItem; 10] = [
         MenuItem::Script,
         MenuItem::InputMode,
         MenuItem::CandidateLayout,
@@ -32,8 +31,7 @@ impl MenuItem {
         MenuItem::SpaceConverts,
         MenuItem::Style,
         MenuItem::Fragment,
-        MenuItem::CodaAlways,
-        MenuItem::Resyllabify,
+        MenuItem::Coda,
         MenuItem::HadaKun,
     ];
 
@@ -48,13 +46,12 @@ impl MenuItem {
             MenuItem::SpaceConverts => "space_converts",
             MenuItem::Style => "style",
             MenuItem::Fragment => "fragment",
-            MenuItem::CodaAlways => "coda_always",
-            MenuItem::Resyllabify => "resyllabify",
+            MenuItem::Coda => "coda",
             MenuItem::HadaKun => "hada_kun",
         }
     }
 
-    /// The text of the menu entry, or of the group for the two that have
+    /// The text of the menu entry, or of the group for the ones that have
     /// several entries.
     pub fn label(self) -> &'static str {
         match self {
@@ -66,32 +63,29 @@ impl MenuItem {
             MenuItem::SpaceConverts => "Space로 變換 / Space converts",
             MenuItem::Style => "形態式 / Morpheme style  (見았다)",
             MenuItem::Fragment => "남는 母音 字母로 / Leftover vowel as a letter",
-            MenuItem::CodaAlways => "末音添記 늘 / Always write the final consonant",
-            MenuItem::Resyllabify => "받침 넘기기 / Resyllabify",
+            MenuItem::Coda => "末音添記 / Final consonant",
             MenuItem::HadaKun => "하다·되다를 漢字로 / Hanja for 하다 and 되다",
         }
     }
 
     /// Whether this setting is on. Only for the entries that are one check
-    /// box; the two groups have one check per entry.
+    /// box; the radio groups have one check per entry.
     fn is_on(self, c: &Config) -> bool {
         match self {
-            MenuItem::Script | MenuItem::InputMode => false,
+            MenuItem::Script | MenuItem::InputMode | MenuItem::Coda => false,
             MenuItem::CandidateLayout => c.input.candidate_layout == Layout::Horizontal,
             MenuItem::OldHa => c.conversion.old_ha,
             MenuItem::OldClusters => c.input.old_clusters,
             MenuItem::SpaceConverts => c.input.space_converts,
             MenuItem::Style => c.conversion.style == StyleOpt::Morpheme,
             MenuItem::Fragment => c.conversion.fragment == FragmentOpt::Letter,
-            MenuItem::CodaAlways => c.conversion.coda_always,
-            MenuItem::Resyllabify => c.conversion.resyllabify,
             MenuItem::HadaKun => c.conversion.hada_kun,
         }
     }
 
     fn flip(self, c: &mut Config) {
         match self {
-            MenuItem::Script | MenuItem::InputMode => {}
+            MenuItem::Script | MenuItem::InputMode | MenuItem::Coda => {}
             MenuItem::CandidateLayout => {
                 c.input.candidate_layout = match c.input.candidate_layout {
                     Layout::Vertical => Layout::Horizontal,
@@ -113,8 +107,6 @@ impl MenuItem {
                     FragmentOpt::Letter => FragmentOpt::Absorb,
                 }
             }
-            MenuItem::CodaAlways => c.conversion.coda_always ^= true,
-            MenuItem::Resyllabify => c.conversion.resyllabify ^= true,
             MenuItem::HadaKun => c.conversion.hada_kun ^= true,
         }
     }
@@ -125,6 +117,7 @@ impl MenuItem {
 pub enum Action {
     Script(Script),
     Mode(Mode),
+    Coda(CodaOpt),
     Flip(MenuItem),
     Settings,
 }
@@ -140,6 +133,10 @@ impl Action {
             Action::Mode(Mode::Hangul) => 12,
             Action::Mode(Mode::Latin) => 13,
             Action::Flip(item) => 21 + MenuItem::ALL.iter().position(|i| *i == item).unwrap_or(0) as u32,
+            Action::Coda(CodaOpt::Entry) => 41,
+            Action::Coda(CodaOpt::Always) => 42,
+            Action::Coda(CodaOpt::Carry) => 43,
+            Action::Coda(CodaOpt::Simplified) => 44,
             Action::Settings => 100,
         }
     }
@@ -152,6 +149,10 @@ impl Action {
             11 => Action::Mode(Mode::Seokdok),
             12 => Action::Mode(Mode::Hangul),
             13 => Action::Mode(Mode::Latin),
+            41 => Action::Coda(CodaOpt::Entry),
+            42 => Action::Coda(CodaOpt::Always),
+            43 => Action::Coda(CodaOpt::Carry),
+            44 => Action::Coda(CodaOpt::Simplified),
             100 => Action::Settings,
             _ => Action::Flip(*MenuItem::ALL.get(id.checked_sub(21)? as usize)?),
         })
@@ -161,6 +162,7 @@ impl Action {
     pub fn change(self, config: &mut Config) {
         match self {
             Action::Script(s) => config.conversion.script = s,
+            Action::Coda(c) => config.conversion.coda = c,
             Action::Flip(item) => item.flip(config),
             Action::Mode(_) | Action::Settings => {}
         }
@@ -173,7 +175,7 @@ impl Action {
         match self {
             Action::Script(_) => Some(Mode::Seokdok),
             Action::Mode(m) => Some(m),
-            Action::Flip(_) | Action::Settings => None,
+            Action::Coda(_) | Action::Flip(_) | Action::Settings => None,
         }
     }
 }
@@ -218,6 +220,13 @@ const SCRIPTS: [(Script, &str); 3] = [
     (Script::HangulOnly, "한 韓㐎 專用 / Hangul only"),
 ];
 
+const CODAS: [(CodaOpt, &str); 4] = [
+    (CodaOpt::Entry, "辭典대로 / Entry default (有으면, 見ㅆ어요)"),
+    (CodaOpt::Always, "받침 늘 쓰기 / Always write final (有ㅆ으면, 知ㄹ고)"),
+    (CodaOpt::Carry, "적힌 받침 넘기기 / Carry written (見써요, 事슬)"),
+    (CodaOpt::Simplified, "簡素化 · ㅇ 省略 / Simplified (有쓰면, 人미)"),
+];
+
 fn mode_label(mode: Mode, product: &Product) -> &'static str {
     match mode {
         Mode::Seokdok => product.menu_conversion,
@@ -241,7 +250,13 @@ fn entries_for(product: &Product, config: &Config, shown: Mode, jis: bool) -> Ve
         Mode::Latin => hint(&[&keys.latin, &keys.toggle], jis),
     };
     let heading = |label| Entry::Heading { label, hint: String::new() };
-    let chosen = |item: MenuItem| !product.hides(item.key()) && config.windows.menu_items.iter().any(|k| k == item.key());
+    let chosen = |item: MenuItem| {
+        !product.hides(item.key())
+            && config.windows.menu_items.iter().any(|k| {
+                k == item.key()
+                    || (item == MenuItem::Coda && matches!(k.as_str(), "coda_always" | "resyllabify"))
+            })
+    };
     let script = config.conversion.script;
     let mut out = Vec::new();
     let mut group = |group: &[Entry]| {
@@ -275,9 +290,19 @@ fn entries_for(product: &Product, config: &Config, shown: Mode, jis: bool) -> Ve
         }
         group(&g);
     }
+    if chosen(MenuItem::Coda) {
+        let mut g = vec![heading(MenuItem::Coda.label())];
+        g.extend(CODAS.into_iter().map(|(c, label)| Entry::Choice {
+            action: Action::Coda(c),
+            label,
+            check: Check::Radio(c == config.conversion.coda),
+            hint: String::new(),
+        }));
+        group(&g);
+    }
     let flips: Vec<Entry> = MenuItem::ALL
         .into_iter()
-        .filter(|i| !matches!(i, MenuItem::Script | MenuItem::InputMode) && chosen(*i))
+        .filter(|i| !matches!(i, MenuItem::Script | MenuItem::InputMode | MenuItem::Coda) && chosen(*i))
         .map(|i| Entry::Choice { action: Action::Flip(i), label: i.label(), check: Check::Box(i.is_on(config)), hint: String::new() })
         .collect();
     group(&flips);
@@ -356,8 +381,11 @@ mod product_tests {
         assert!(a.contains(&Action::Script(Script::SinoOnly)));
         assert!(a.contains(&Action::Script(Script::HangulOnly)));
         assert!(!a.contains(&Action::Script(Script::Seokdok)));
-        for item in [MenuItem::Style, MenuItem::Fragment, MenuItem::CodaAlways, MenuItem::Resyllabify, MenuItem::HadaKun] {
+        for item in [MenuItem::Style, MenuItem::Fragment, MenuItem::HadaKun] {
             assert!(!a.contains(&Action::Flip(item)), "{item:?}");
+        }
+        for (c, _) in CODAS {
+            assert!(!a.contains(&Action::Coda(c)), "{c:?}");
         }
         assert!(a.contains(&Action::Flip(MenuItem::OldHa)));
         let labels: Vec<&str> = e.iter().filter_map(|e| if let Entry::Choice { label, .. } = e { Some(*label) } else { None }).collect();
@@ -395,6 +423,7 @@ mod tests {
     fn every_action_has_its_own_id() {
         let mut all: Vec<Action> = vec![Action::Settings];
         all.extend(SCRIPTS.map(|(s, _)| Action::Script(s)));
+        all.extend(CODAS.map(|(c, _)| Action::Coda(c)));
         all.extend([Mode::Seokdok, Mode::Hangul, Mode::Latin].map(Action::Mode));
         all.extend(MenuItem::ALL.map(Action::Flip));
         let mut ids: Vec<u32> = all.iter().map(|a| a.id()).collect();
@@ -452,9 +481,17 @@ mod tests {
         let c = with_items(&keys);
         let a = actions(&entries(&c, Mode::Seokdok, false));
         for item in MenuItem::ALL {
-            if !matches!(item, MenuItem::Script | MenuItem::InputMode) {
+            if !matches!(item, MenuItem::Script | MenuItem::InputMode | MenuItem::Coda) {
                 assert!(a.contains(&Action::Flip(item)), "{item:?}");
             }
+        }
+        for (c, _) in CODAS {
+            assert!(a.contains(&Action::Coda(c)), "{c:?}");
+        }
+        // Legacy saved menu_items keys ("coda_always" / "resyllabify") keep showing Coda.
+        for legacy in ["coda_always", "resyllabify"] {
+            let a = actions(&entries(&with_items(&[legacy]), Mode::Seokdok, false));
+            assert!(a.contains(&Action::Coda(CodaOpt::Simplified)), "legacy key {legacy}");
         }
         // With nothing chosen, Settings… alone remains, and no separator.
         let e = entries(&with_items(&[]), Mode::Seokdok, false);
@@ -490,7 +527,7 @@ mod tests {
     #[test]
     fn every_flip_turns_its_setting_on_and_back() {
         for item in MenuItem::ALL {
-            if matches!(item, MenuItem::Script | MenuItem::InputMode) {
+            if matches!(item, MenuItem::Script | MenuItem::InputMode | MenuItem::Coda) {
                 continue;
             }
             let start = Config::default();
@@ -508,8 +545,9 @@ mod tests {
     #[test]
     fn choices_reach_the_written_file() {
         let path = std::env::temp_dir().join(format!("seokdok-menu-{}", std::process::id())).join("config.toml");
-        let checks: [(Action, fn(&Config) -> bool); 3] = [
+        let checks: [(Action, fn(&Config) -> bool); 4] = [
             (Action::Script(Script::SinoOnly), |c| c.conversion.script == Script::SinoOnly),
+            (Action::Coda(CodaOpt::Simplified), |c| c.conversion.coda == CodaOpt::Simplified),
             (Action::Flip(MenuItem::CandidateLayout), |c| c.input.candidate_layout == Layout::Horizontal),
             (Action::Flip(MenuItem::OldHa), |c| c.conversion.old_ha),
         ];

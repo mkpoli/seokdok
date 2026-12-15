@@ -54,7 +54,7 @@ cargo run --release -p seokdok-cli -- read 天을 見ㅆ다
 cargo run --release -p seokdok-cli -- add 즐기다 樂기다 verb
 ```
 
-`convert` lists whole-phrase candidates, `segments` the best segmentation with alternatives for each part, `read` reads 釋讀 back into Hangul (하늘을 봤다), and `add` appends a word to `dict/user.tsv`. Options: `--sino` (國漢文混用), `--morpheme` (形態式: 見았다), `--letter` (leftover vowels as letters: 見ㅏ라), `--coda` (末音添記 everywhere), `--resyllabify` (在쓰면), `--hada` (爲 for 하다), `--old-ha` (ᄒᆞ before 하).
+`convert` lists whole-phrase candidates, `segments` the best segmentation with alternatives for each part, `read` reads 釋讀 back into Hangul (하늘을 봤다), and `add` appends a word to `dict/user.tsv`. Options: `--sino` (國漢文混用), `--morpheme` (形態式: 見았다), `--letter` (leftover vowels as letters: 見ㅏ라), `--coda entry|always|carry|simplified` (末音添記 convention: 有으면 / 有ㅆ으면 / 見써요 / 有쓰면·人미), `--hada` (爲 for 하다), `--old-ha` (ᄒᆞ before 하).
 
 ## Layout
 

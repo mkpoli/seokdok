@@ -5,7 +5,7 @@
 //! Phases: idle (no composition), composing (Hangul in the buffer), and
 //! converted (the buffer shown as 釋讀 segments, one of them focused).
 
-use seokdok_core::dubeolsik::Composer;
+use seokdok_core::composer::{Composer, HangulComposer};
 use seokdok_core::jamo::{is_hangul, units};
 use seokdok_core::{Candidate, Segment};
 use std::sync::Arc;
@@ -168,7 +168,7 @@ pub struct Session {
     hangul_only: bool,
     /// Candidate window in a row; ← → then walk the candidates.
     horizontal: bool,
-    composer: Composer,
+    composer: HangulComposer,
     conv: Option<Conv>,
     /// A Space conversion was confirmed: the next Hangul typed gets a space first.
     pending_break: bool,
@@ -187,7 +187,7 @@ impl Session {
             space_converts,
             hangul_only: false,
             horizontal: false,
-            composer: Composer::new(),
+            composer: HangulComposer::new_dubeolsik(),
             conv: None,
             pending_break: false,
             learned: None,
@@ -940,7 +940,7 @@ mod tests {
         let store = Store::open(None);
         let mut s = learning(&store);
         for _ in 0..2 {
-            s.composer = Composer::from_text("가 나");
+            s.composer = HangulComposer::dubeolsik_from_text("가 나");
             s.handle(Key::Space { shift: false }, &Stub(3));
             s.handle(Key::Right { shift: false }, &Stub(3));
             s.handle(Key::Down, &Stub(3));
@@ -948,7 +948,7 @@ mod tests {
             assert_eq!(commit_of(&o).unwrap(), "가1 나2");
             s.reset();
         }
-        s.composer = Composer::from_text("가 나");
+        s.composer = HangulComposer::dubeolsik_from_text("가 나");
         let o = s.handle(Key::Space { shift: false }, &Stub(3));
         let all: String = preedit_of(&o).unwrap().iter().map(|r| r.text.as_str()).collect();
         assert_eq!(all, "가1 나2");
@@ -982,7 +982,7 @@ mod tests {
         let store = Store::open(None);
         let mut s = learning(&store);
         for _ in 0..2 {
-            s.composer = Composer::from_text("한가");
+            s.composer = HangulComposer::dubeolsik_from_text("한가");
             s.handle(Key::Space { shift: false }, &c);
             s.handle(Key::Right { shift: true }, &c);
             s.handle(Key::Down, &c);
@@ -991,12 +991,12 @@ mod tests {
             s.reset();
         }
         // The two segments now join, with the pick first.
-        s.composer = Composer::from_text("한가");
+        s.composer = HangulComposer::dubeolsik_from_text("한가");
         let o = s.handle(Key::Space { shift: false }, &c);
         assert_eq!(preedit_of(&o).unwrap().iter().map(|r| r.text.as_str()).collect::<Vec<_>>(), ["word-한가"]);
         s.reset();
         // Other readings do not.
-        s.composer = Composer::from_text("한나");
+        s.composer = HangulComposer::dubeolsik_from_text("한나");
         let o = s.handle(Key::Space { shift: false }, &c);
         assert_eq!(preedit_of(&o).unwrap().iter().map(|r| r.text.as_str()).collect::<Vec<_>>(), ["한1", "나1"]);
         s.reset();
@@ -1013,7 +1013,7 @@ mod tests {
                 }]
             }
         }
-        s.composer = Composer::from_text("한가위");
+        s.composer = HangulComposer::dubeolsik_from_text("한가위");
         let o = s.handle(Key::Space { shift: false }, &OneWord);
         assert_eq!(preedit_of(&o).unwrap()[0].text, "한가위1");
     }
@@ -1048,7 +1048,7 @@ mod tests {
         store.commit("나", "我", false);
         let mut s = learning(&store);
         let show = |s: &mut Session, text: &str| -> String {
-            s.composer = Composer::from_text(text);
+            s.composer = HangulComposer::dubeolsik_from_text(text);
             let o = s.handle(Key::Space { shift: false }, &Run);
             let shown = preedit_of(&o).unwrap().iter().map(|r| r.text.as_str()).collect();
             s.reset();
@@ -1077,7 +1077,7 @@ mod tests {
         store.commit("한", "b", false);
         store.commit("한", "b", false);
         let mut s = learning(&store);
-        s.composer = Composer::from_text("한");
+        s.composer = HangulComposer::dubeolsik_from_text("한");
         let o = s.handle(Key::Space { shift: false }, &Short);
         assert_eq!(preedit_of(&o).unwrap()[0].text, "b");
     }
@@ -1162,7 +1162,7 @@ mod tests {
             let run = |learner: Option<Arc<Store>>| {
                 let mut s = seokdok();
                 s.set_learned(learner);
-                s.composer = Composer::from_text(text);
+                s.composer = HangulComposer::dubeolsik_from_text(text);
                 let mut out = vec![s.handle(Key::Space { shift: false }, &Stub(3))];
                 out.push(s.handle(Key::Down, &Stub(3)));
                 out.push(s.handle(Key::Up, &Stub(3)));
@@ -1178,7 +1178,7 @@ mod tests {
         let store = Store::open(None);
         let mut s = learning(&store);
         let convert = |s: &mut Session, text: &str| -> String {
-            s.composer = Composer::from_text(text);
+            s.composer = HangulComposer::dubeolsik_from_text(text);
             let o = s.handle(Key::Space { shift: false }, &c);
             preedit_of(&o).unwrap().iter().map(|r| r.text.as_str()).collect()
         };
@@ -1259,7 +1259,7 @@ mod tests {
     #[test]
     fn a_space_the_application_typed_is_not_doubled() {
         let mut s = seokdok();
-        s.composer = Composer::from_text("한");
+        s.composer = HangulComposer::dubeolsik_from_text("한");
         s.handle(Key::Space { shift: false }, &Stub(1));
         assert!(commit_of(&s.handle(Key::Enter, &Stub(1))).is_some());
         // The application types this Space: the front end only asked.
@@ -1273,7 +1273,7 @@ mod tests {
     fn segments_get_focus_and_skip_unambiguous_ones() {
         let mut s = seokdok();
         // "a _b c" after Hangul typing is irrelevant; use the buffer directly.
-        s.composer = Composer::from_text("a _b c");
+        s.composer = HangulComposer::dubeolsik_from_text("a _b c");
         let o = s.handle(Key::Space { shift: false }, &Stub(2));
         let runs = preedit_of(&o).unwrap();
         let texts: Vec<_> = runs.iter().map(|r| r.text.as_str()).collect();

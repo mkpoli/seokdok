@@ -9,7 +9,7 @@
 //! engine.read('天을 見ㅆ다')      // '하늘을 봤다'
 //! ```
 
-use seokdok_core::dubeolsik;
+use seokdok_core::composer::{Composer as CoreComposer, HangulComposer, dubeolsik};
 use seokdok_core::{Coda, Engine as Core, Fragment, Itda, Options, Style};
 use serde_json::{json, Value};
 use wasm_bindgen::prelude::*;
@@ -190,14 +190,14 @@ fn to_js_string(v: &Value) -> String {
 /// A 두벌식 composition buffer: feed QWERTY keys, read Hangul.
 #[wasm_bindgen]
 pub struct Composer {
-    inner: dubeolsik::Composer,
+    inner: HangulComposer,
 }
 
 #[wasm_bindgen]
 impl Composer {
     #[wasm_bindgen(constructor)]
     pub fn new() -> Composer {
-        Composer { inner: dubeolsik::Composer::new() }
+        Composer { inner: HangulComposer::new_dubeolsik() }
     }
 
     /// Feed one key (QWERTY letter, Shift as upper case). Returns false when

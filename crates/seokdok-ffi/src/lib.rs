@@ -512,7 +512,7 @@ pub unsafe extern "C" fn seokdok_mode_control(ime: *mut Ime) {
 /// Shift layer), or 0. For labelling on-screen keys.
 #[no_mangle]
 pub extern "C" fn seokdok_key_jamo(key: u32) -> u32 {
-    char::from_u32(key).and_then(seokdok_core::dubeolsik::key_to_jamo).map_or(0, |j| j as u32)
+    char::from_u32(key).and_then(seokdok_core::composer::dubeolsik::key_to_jamo).map_or(0, |j| j as u32)
 }
 
 /// Whether the dictionaries have finished loading (conversion works before

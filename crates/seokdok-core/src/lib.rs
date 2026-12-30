@@ -6,7 +6,7 @@ pub mod conj;
 pub mod custom;
 pub mod jamo;
 pub mod dict;
-pub mod dubeolsik;
+pub mod composer;
 mod old_jamo;
 mod fold;
 mod old_spelling;

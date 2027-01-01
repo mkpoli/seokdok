@@ -115,6 +115,7 @@ impl TextService_Impl {
             state.session = Session::new(mode, cfg.input.space_converts);
             let hangul_only = cfg.conversion.script == crate::config::Script::HangulOnly;
             state.session.set_hangul_only(hangul_only);
+            state.session.set_keyboard_layout(cfg.input.keyboard_layout.into());
             state.mode.set_script(cfg.conversion.script);
             state.mode.show(state.session.mode());
         }

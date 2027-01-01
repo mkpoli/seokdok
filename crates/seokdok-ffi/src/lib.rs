@@ -1333,8 +1333,10 @@ mod tests {
         for k in keys.chars() {
             if k == ' ' {
                 seokdok_key(ime, SK_SPACE, ' ' as u32, true);
-            } else {
+            } else if k.is_ascii_alphabetic() {
                 seokdok_key(ime, SK_LETTER, k as u32, k.is_ascii_uppercase());
+            } else {
+                seokdok_key(ime, SK_PRINTABLE, k as u32, false);
             }
         }
         seokdok_key(ime, trigger, if trigger == SK_SPACE { ' ' as u32 } else { 0 }, false);
@@ -1388,5 +1390,76 @@ mod tests {
         std::env::remove_var("SEOKDOK_CONFIG_DIR");
         config::reload();
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Settings layout switching (`dubeolsik` -> `sebeolsik-390` -> `sebeolsik-final`
+    /// -> `sebeolsik-yetgeul` -> `dubeolsik`) persists, syncs, and produces the
+    /// expected preedit and conversion for every Settings preview sample.
+    #[test]
+    fn settings_sebeolsik_layout_sync_and_preview_samples() {
+        let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let _temp = TempConfig::new("sebeolsik-settings");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let c = CString::new(root.join("dict").to_str().unwrap()).unwrap();
+        let update = |patch: &str| unsafe {
+            let e = seokdok_config_update_json(CString::new(patch).unwrap().as_ptr());
+            let message = (!e.is_null()).then(|| CStr::from_ptr(e).to_str().unwrap().to_string());
+            seokdok_string_free(e);
+            assert_eq!(message, None, "patch failed: {patch}");
+        };
+        unsafe {
+            let ime = seokdok_new(c.as_ptr());
+            wait_for_engine();
+
+            // Verify persistence + sync across all layouts and back to dubeolsik.
+            for layout in ["sebeolsik-390", "sebeolsik-final", "sebeolsik-yetgeul", "dubeolsik"] {
+                update(&format!(r#"{{"input":{{"keyboard_layout":"{layout}"}}}}"#));
+                let j = seokdok_config_json();
+                let cfg: Config = serde_json::from_str(CStr::from_ptr(j).to_str().unwrap()).unwrap();
+                seokdok_string_free(j);
+                assert_eq!(cfg.input.keyboard_layout.key(), layout);
+                seokdok_sync(ime);
+
+                let sebeolsik = layout != "dubeolsik";
+                // All Settings preview samples: (expected preedit, keys, expected converted).
+                let samples = [
+                    ("하늘을", if sebeolsik { "mfhgwjgw" } else { "gksmfdmf" }, "天을"),
+                    ("공부를", if sebeolsik { "kva;bygw" } else { "rhdqnfmf" }, "工夫를"),
+                    ("선생님께서 공부하셨다", if sebeolsik { "ntsnrahdzkkcnt kva;bmfne2uf" } else { "tjstodslaRptj rhdqngktuTek" }, "先生主께서 工夫하셨다"),
+                    ("봤다", if sebeolsik { ";vf2uf" } else { "qhkTek" }, "見ㅆ다"),
+                    ("있다", if sebeolsik { "jd2uf" } else { "dlTek" }, "有다"),
+                    ("있으면", if sebeolsik { "jd2jgies" } else { "dlTdmaus" }, "有으면"),
+                    ("봤어요", if sebeolsik { ";vf2jtj4" } else { "qhkTdjdy" }, "見ㅆ어요"),
+                    ("하고", if sebeolsik { "mfkv" } else { "gkrh" }, "하고"),
+                    ("공부했다", if sebeolsik { "kva;bmr2uf" } else { "rhdqngoTek" }, "工夫했다"),
+                ];
+                for (hangul, keys, converted_expected) in samples {
+                    // Hangul-only mode checks exact preedit before conversion.
+                    let typed_hangul = type_sample(ime, keys, 1, SK_CONVERT);
+                    assert_eq!(typed_hangul, hangul, "{layout} preedit for {keys}");
+                    // Seokdok mode checks conversion.
+                    let converted = type_sample(ime, keys, 0, SK_CONVERT);
+                    assert_eq!(converted, converted_expected, "{layout} conversion for {keys}");
+                }
+                // Latin mode passes keys through verbatim.
+                let start_keys = if sebeolsik { "mfhgw" } else { "gksmf" };
+                assert_eq!(type_sample(ime, start_keys, 2, SK_CONVERT), start_keys);
+            }
+
+            // Distinguish 3-90 vs 3-91 Final vs 3-93 Yetgeul through FFI.
+            update(r#"{"input":{"keyboard_layout":"sebeolsik-390"}}"#);
+            seokdok_sync(ime);
+            assert_eq!(type_sample(ime, "M", 1, SK_CONVERT), "1");
+
+            update(r#"{"input":{"keyboard_layout":"sebeolsik-final"}}"#);
+            seokdok_sync(ime);
+            assert_eq!(type_sample(ime, "kf@", 1, SK_CONVERT), "갉");
+
+            update(r#"{"input":{"keyboard_layout":"sebeolsik-yetgeul"}}"#);
+            seokdok_sync(ime);
+            assert_eq!(type_sample(ime, "mGs", 1, SK_CONVERT), "\u{1112}\u{119E}\u{11AB}");
+
+            seokdok_free(ime);
+        }
     }
 }

@@ -8,7 +8,7 @@ internal static partial class Native
 {
     const string Dll = "seokdok_ffi.dll";
 
-    public const int Letter = 1, SpaceKey = 3, Enter = 4, Convert = 14;
+    public const int Letter = 1, Printable = 2, SpaceKey = 3, Enter = 4, Convert = 14;
 
     [LibraryImport(Dll, StringMarshalling = StringMarshalling.Utf8)] public static partial IntPtr seokdok_new(string? dictDir);
     [LibraryImport(Dll)] public static partial void seokdok_sync(IntPtr ime);

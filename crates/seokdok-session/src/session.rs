@@ -333,24 +333,34 @@ impl Session {
         if self.mode == Mode::Latin {
             return None;
         }
-        let ch = key.char_key();
-        let action = ch.and_then(|c| self.composer.key_action(c));
+        let lookup_ch = if self.composer.layout().is_sebeolsik() {
+            key.positional_char()
+        } else {
+            key.logical_char()
+        };
+        let literal_ch = key.logical_char();
+        let action = lookup_ch.and_then(|c| self.composer.key_action(c));
         if let Some(conv) = &self.conv {
             let walk = conv.open && self.horizontal;
-            return Some(match key {
-                Key::Printable(c @ '1'..='9') if conv.open => {
+            if conv.open {
+                if let Some(c) = key.digit_pick() {
                     let n = c as usize - '1' as usize;
                     let page = conv.segs[conv.focus].sel / PAGE_SIZE;
-                    if page * PAGE_SIZE + n < conv.segs[conv.focus].cands.len() {
+                    return Some(if page * PAGE_SIZE + n < conv.segs[conv.focus].cands.len() {
                         Act::Pick(n)
                     } else {
                         Act::Noop
-                    }
+                    });
                 }
-                Key::Letter { .. } | Key::Printable(_) => match action {
-                    Some(KeyAction::Jamo) => Act::CommitThenInsert(ch.unwrap()),
+            }
+            return Some(match key {
+                Key::Letter { .. } | Key::Printable(_) | Key::Physical { .. } => match action {
+                    Some(KeyAction::Jamo) => Act::CommitThenInsert(lookup_ch.unwrap()),
                     Some(KeyAction::Literal(lit)) => Act::CommitThenLiteral(lit),
-                    None => Act::CommitThenLiteral(ch.unwrap()),
+                    None => match literal_ch {
+                        Some(c) => Act::CommitThenLiteral(c),
+                        None => Act::CommitPass,
+                    },
                 },
                 Key::Space { shift: false } if !self.space_converts && !conv.open => Act::CommitWith(Some(' ')),
                 Key::Space { shift: true } | Key::Up => Act::Prev,
@@ -373,19 +383,25 @@ impl Session {
         }
         if self.composer.is_empty() {
             return match action {
-                Some(KeyAction::Jamo) => Some(Act::Insert(ch.unwrap())),
+                Some(KeyAction::Jamo) => Some(Act::Insert(lookup_ch.unwrap())),
                 Some(KeyAction::Literal(lit)) => Some(Act::CommitWith(Some(lit))),
                 None => None,
             };
         }
         let converts = self.mode() == Mode::Seokdok;
         Some(match key {
-            Key::Letter { .. } | Key::Printable(_) => match action {
-                Some(KeyAction::Jamo) => Act::Insert(ch.unwrap()),
+            Key::Letter { .. } | Key::Printable(_) | Key::Physical { .. } => match action {
+                Some(KeyAction::Jamo) => Act::Insert(lookup_ch.unwrap()),
                 Some(KeyAction::Literal(lit)) if converts => Act::Literal(lit),
                 Some(KeyAction::Literal(lit)) => Act::CommitWith(Some(lit)),
-                None if converts => Act::Literal(ch.unwrap()),
-                None => Act::CommitWith(Some(ch.unwrap())),
+                None if converts => match literal_ch {
+                    Some(c) => Act::Literal(c),
+                    None => Act::Noop,
+                },
+                None => match literal_ch {
+                    Some(c) => Act::CommitWith(Some(c)),
+                    None => Act::CommitPass,
+                },
             },
             Key::Space { shift: false } if converts && self.space_converts => Act::Convert(true),
             Key::Space { shift: false } if !converts => Act::CommitWith(Some(' ')),
@@ -2516,5 +2532,129 @@ mod tests {
         assert_eq!(s.buffer(), "\u{1112}\u{119E}");
         s.handle(Key::Backspace, &conv);
         assert_eq!(s.buffer(), "ㅎ");
+    }
+
+    #[test]
+    fn jis_physical_normalization_across_sebeolsik_dubeolsik_and_latin() {
+        let conv = Echo;
+        let shift_letter = |ch: char| Key::Letter { ch, shift: true };
+        let check_agree = |s: &mut Session, key: Key| -> Output {
+            let predicted = s.eats(key) || s.commits_then_passes(key);
+            let out = s.handle(key, &conv);
+            assert_eq!(predicted, out.eaten || !out.effects.is_empty(), "prediction disagreed for {key:?}");
+            out
+        };
+
+        // Helper for synthetic JIS main-block events.
+        let jis_shift2 = Key::from_vk_with_scan(0x32, 0x03, false, true, Some('"')).unwrap();
+        let jis_colon_at_quote = Key::from_vk_with_scan(0xBA, 0x28, false, false, Some(':')).unwrap();
+        let jis_plus_at_shift_semi = Key::from_vk_with_scan(0xBB, 0x27, false, true, Some('+')).unwrap();
+        let jis_at_at_lbracket = Key::from_vk_with_scan(0xC0, 0x1A, false, false, Some('@')).unwrap();
+        let jis_shift0 = Key::from_vk_with_scan(0x30, 0x0B, false, true, None).unwrap();
+        let jis_shift6_amp = Key::from_vk_with_scan(0x36, 0x07, false, true, Some('&')).unwrap();
+
+        // 1. Sebeolsik 3-91 Final: kf (가) + JIS Shift+2 (logical '"', physical '@') -> 갉 (종성 ㄺ), NOT ·.
+        let mut s = Session::new(Mode::Seokdok, true);
+        s.set_keyboard_layout(KeyboardLayout::SebeolsikFinal);
+        check_agree(&mut s, letter('k'));
+        check_agree(&mut s, letter('f'));
+        check_agree(&mut s, jis_shift2);
+        assert_eq!(s.buffer(), "갉");
+
+        // 2. Sebeolsik 3-91 Final: physical ':' (JIS Shift+';' -> '+') produces '4' in HJKL:YUIOP -> 0123456789.
+        let mut s = Session::new(Mode::Seokdok, true);
+        s.set_keyboard_layout(KeyboardLayout::SebeolsikFinal);
+        let mut digits = String::new();
+        for key in [
+            shift_letter('h'),
+            shift_letter('j'),
+            shift_letter('k'),
+            shift_letter('l'),
+            jis_plus_at_shift_semi,
+            shift_letter('y'),
+            shift_letter('u'),
+            shift_letter('i'),
+            shift_letter('o'),
+            shift_letter('p'),
+        ] {
+            let o = check_agree(&mut s, key);
+            assert!(o.eaten);
+            digits.push_str(&commit_of(&o).unwrap());
+        }
+        assert_eq!(digits, "0123456789");
+
+        // 3. Sebeolsik 3-91 Final: JIS '@' key (scan 0x1A, US '[') -> '(' (NOT ㄺ); JIS Shift+0 -> '~'.
+        let o = check_agree(&mut s, jis_at_at_lbracket);
+        assert_eq!(commit_of(&o).as_deref(), Some("("));
+        let o = check_agree(&mut s, jis_shift0);
+        assert_eq!(commit_of(&o).as_deref(), Some("~"));
+
+        // 4. All three Sebeolsik layouts: JIS ':' key (scan 0x28, US '\'') types 초성 ㅌ; + 'f' -> 타.
+        for layout in [KeyboardLayout::Sebeolsik390, KeyboardLayout::SebeolsikFinal, KeyboardLayout::SebeolsikYetgeul] {
+            let mut s = Session::new(Mode::Seokdok, true);
+            s.set_keyboard_layout(layout);
+            check_agree(&mut s, jis_colon_at_quote);
+            check_agree(&mut s, letter('f'));
+            assert_eq!(s.buffer(), "타", "layout {layout:?}");
+        }
+
+        // 5. Sebeolsik 3-90: NM<>JKLUIO -> 0123456789, and JIS '@' (scan 0x1A, US '[' unmapped) passes through as '@'.
+        let mut s = Session::new(Mode::Seokdok, true);
+        s.set_keyboard_layout(KeyboardLayout::Sebeolsik390);
+        let mut digits = String::new();
+        for ch in "NM<>JKLUIO".chars() {
+            let key = if ch.is_ascii_alphabetic() {
+                shift_letter(ch.to_ascii_lowercase())
+            } else {
+                Key::Printable(ch)
+            };
+            let o = check_agree(&mut s, key);
+            digits.push_str(&commit_of(&o).unwrap());
+        }
+        assert_eq!(digits, "0123456789");
+        // Idle unmapped key passes through untouched (not eaten); while composing appends logical '@'.
+        let o = check_agree(&mut s, jis_at_at_lbracket);
+        assert!(!o.eaten);
+        check_agree(&mut s, letter('k'));
+        check_agree(&mut s, letter('f'));
+        let o = check_agree(&mut s, jis_at_at_lbracket);
+        assert!(o.eaten);
+        assert_eq!(s.buffer(), "가@");
+
+        // 6. Sebeolsik 3-93 Yetgeul: JIS Shift+2 -> 종성 ㅿ (ᇫ), JIS Shift+6 -> 초성 ㆁ (ᅌ),
+        //    and JIS '@' (scan 0x1A, US '[' unmapped) must NOT double-map into ㅿ!
+        let mut s = Session::new(Mode::Seokdok, true);
+        s.set_keyboard_layout(KeyboardLayout::SebeolsikYetgeul);
+        check_agree(&mut s, letter('m'));
+        check_agree(&mut s, shift_letter('g'));
+        check_agree(&mut s, letter('s'));
+        assert_eq!(s.buffer(), "\u{1112}\u{119E}\u{11AB}");
+        s.handle(Key::Esc, &conv);
+        check_agree(&mut s, jis_shift6_amp);
+        check_agree(&mut s, letter('f'));
+        check_agree(&mut s, jis_shift2);
+        assert_eq!(s.buffer(), "\u{114C}\u{1161}\u{11EB}");
+        s.handle(Key::Esc, &conv);
+        let o = check_agree(&mut s, jis_at_at_lbracket);
+        assert!(!o.eaten, "JIS '@' at US '[' position must not map to 3-93 '@'");
+
+        // 7. Dubeolsik on JIS: preserves logical JIS punctuation ('"', ':', '@').
+        let mut s = Session::new(Mode::Seokdok, true);
+        s.set_keyboard_layout(KeyboardLayout::Dubeolsik);
+        assert!(!check_agree(&mut s, jis_shift2).eaten);
+        assert!(!check_agree(&mut s, jis_colon_at_quote).eaten);
+        check_agree(&mut s, letter('r'));
+        check_agree(&mut s, letter('k'));
+        check_agree(&mut s, jis_shift2);
+        check_agree(&mut s, jis_colon_at_quote);
+        check_agree(&mut s, jis_at_at_lbracket);
+        assert_eq!(s.buffer(), "가\":@");
+
+        // 8. Latin mode on JIS: passes through everything even when Sebeolsik is selected.
+        let mut s = Session::new(Mode::Latin, true);
+        s.set_keyboard_layout(KeyboardLayout::SebeolsikFinal);
+        assert!(!check_agree(&mut s, jis_shift2).eaten);
+        assert!(!check_agree(&mut s, jis_colon_at_quote).eaten);
+        assert!(!check_agree(&mut s, jis_at_at_lbracket).eaten);
     }
 }

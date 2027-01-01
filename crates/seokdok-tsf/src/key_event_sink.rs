@@ -58,29 +58,43 @@ fn clear_kana_lock() {
     }
 }
 
+/// Pure decoder shared by [`decode`] and unit tests.
+fn decode_parts(vk: u16, scan: u8, extended: bool, shift: bool, ctrl: bool, alt: bool, dead_key: bool, printable: Option<char>) -> Option<Key> {
+    if ctrl || alt || dead_key {
+        return None;
+    }
+    Key::from_vk_with_scan(vk, scan, extended, shift, printable)
+}
+
 /// Translate a key-down message into a [`Key`]; `None` for keys the input
 /// method never handles (modifier shortcuts, function keys, ...).
 fn decode(wparam: WPARAM, lparam: LPARAM) -> Option<Key> {
     let vk = (wparam.0 & 0xFFFF) as u16;
-    if key_down(VK_CONTROL.0 as i32) || key_down(VK_MENU.0 as i32) {
+    let ctrl = key_down(VK_CONTROL.0 as i32);
+    let alt = key_down(VK_MENU.0 as i32);
+    if ctrl || alt {
         return None;
     }
     let shift = key_down(VK_SHIFT.0 as i32);
 
-    let scan = ((lparam.0 >> 16) & 0xFF) as u32;
+    let scan = ((lparam.0 >> 16) & 0xFF) as u8;
+    let extended = (lparam.0 >> 24) & 1 == 1;
     let mut state = [0u8; 256];
     let mut printable = None;
+    let mut dead_key = false;
     // SAFETY: state is a valid 256-byte buffer.
     if unsafe { GetKeyboardState(&mut state) }.is_ok() {
         let mut buf = [0u16; 8];
         // Flag 4 leaves the keyboard's dead-key state untouched.
         // SAFETY: vk/scan are plain integers; state and buf are valid buffers.
-        let n = unsafe { ToUnicode(vk as u32, scan, Some(&state), &mut buf, 4) };
-        if n == 1 {
+        let n = unsafe { ToUnicode(vk as u32, scan as u32, Some(&state), &mut buf, 4) };
+        if n < 0 {
+            dead_key = true;
+        } else if n == 1 {
             printable = char::from_u32(buf[0] as u32);
         }
     }
-    Key::from_vk(vk, shift, printable)
+    decode_parts(vk, scan, extended, shift, ctrl, alt, dead_key, printable)
 }
 
 impl TextService_Impl {
@@ -293,8 +307,8 @@ impl ITfKeyEventSink_Impl for TextService_Impl {
         };
         // A new composition may be in another field of the same context, as in
         // a browser. The borrow ends first: TSF calls back during edit sessions.
-        // Sebeolsik words can start on printable keys (e.g. ';', '\'', '0', '4'..'9').
-        if matches!(key, Key::Letter { .. } | Key::Printable(_)) && !self.inner().session.is_composing() {
+        // Sebeolsik words can start on printable/physical keys (e.g. ';', '\'', '0', '4'..'9').
+        if key.is_char_input() && !self.inner().session.is_composing() {
             let client_id = self.inner().client_id;
             let private = crate::field_privacy::is_private(client_id, context);
             self.inner_mut().session.set_private_field(private);
@@ -306,7 +320,7 @@ impl ITfKeyEventSink_Impl for TextService_Impl {
         crate::debug_log::log(|| format!("OnKeyDown vk={:#x} lparam={:#x} eaten={} effects={:?} ctx={:?}", wparam.0, lparam.0, output.eaten, output.effects, windows::core::Interface::as_raw(context)));
         let started_input = output.effects.iter().any(|e| matches!(e, Effect::Preedit(runs) if runs.iter().any(|r| r.attr == Attr::Input)));
         if key.switches_mode()
-            || (matches!(key, Key::Enter) || (matches!(key, Key::Printable('1'..='9')) && !started_input))
+            || (matches!(key, Key::Enter) || (key.digit_pick().is_some() && !started_input))
                 && output.effects.iter().any(|e| matches!(e, Effect::Commit(_)))
         {
             COMMITTED_BY.with(|c| c.set(Some((wparam.0 & 0xFFFF) as u16)));
@@ -361,5 +375,36 @@ impl ITfKeyEventSink_Impl for TextService_Impl {
 
     fn OnPreservedKey(&self, _pic: Ref<'_, ITfContext>, _rguid: *const GUID) -> windows::core::Result<BOOL> {
         Ok(false.into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::keys::vk;
+    use crate::session::{Mode, Session};
+    use seokdok_core::KeyboardLayout;
+
+    #[test]
+    fn decode_parts_respects_shortcuts_dead_keys_and_jis_scans() {
+        // Ctrl/Alt shortcuts are never decoded.
+        assert_eq!(decode_parts(0x32, 0x03, false, true, true, false, false, Some('"')), None);
+        assert_eq!(decode_parts(0x32, 0x03, false, true, false, true, false, Some('"')), None);
+        // Dead keys are never swallowed.
+        assert_eq!(decode_parts(0xDE, 0x28, false, false, false, false, true, None), None);
+        // JIS Shift+2 (scan 0x03, logical '"') decodes to Physical { logical: Some('"'), physical: '@' }.
+        assert_eq!(
+            decode_parts(0x32, 0x03, false, true, false, false, false, Some('"')),
+            Some(Key::Physical { logical: Some('"'), physical: '@' })
+        );
+        // JIS ':' at US '\'' position (scan 0x28) starts Sebeolsik composition and satisfies privacy check.
+        let key = decode_parts(0xBA, 0x28, false, false, false, false, false, Some(':')).unwrap();
+        assert!(key.is_char_input());
+        let mut s = Session::new(Mode::Seokdok, true);
+        s.set_keyboard_layout(KeyboardLayout::SebeolsikFinal);
+        assert!(s.eats(key));
+        // Numpad '/' (extended=true) and Zenkaku/IME keys are not remapped.
+        assert_eq!(decode_parts(0x6F, 0x35, true, false, false, false, false, Some('/')), Some(Key::Printable('/')));
+        assert_eq!(decode_parts(vk::OEM_AUTO, 0x29, false, false, false, false, false, None), None);
     }
 }

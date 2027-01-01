@@ -5,6 +5,7 @@
    .ui-radio     radio               <label class="ui-field"><input class="ui-radio" type="radio">…</label>
    .ui-switch    on/off switch       <label class="ui-field"><input class="ui-switch" type="checkbox" role="switch">…</label>
    .ui-input     text field
+   .ui-select    dropdown (default, data-shape="pill", data-size="sm")
    .seg          segmented buttons (base.css)
    Scrollbars are styled globally.
 
@@ -194,6 +195,12 @@
   .ui-radio::before {
     background: Highlight;
   }
+  .ui-select {
+    border-color: CanvasText;
+  }
+  .ui-select::picker(select) {
+    border-color: CanvasText;
+  }
 }
 
 /* Scroll reveal: elements marked data-reveal rise into place once they enter
@@ -217,39 +224,197 @@
   }
 }
 
-/* Select: the native element with the palette and a drawn chevron. */
-.ui-select-wrap {
-  position: relative;
-  display: inline-flex;
-}
-.ui-select-wrap::after {
-  content: '';
-  position: absolute;
-  right: 11px;
-  top: 50%;
-  width: 7px;
-  height: 7px;
-  border: solid var(--c-muted);
-  border-width: 0 1.5px 1.5px 0;
-  transform: translateY(-70%) rotate(45deg);
-  pointer-events: none;
-}
+/* Select: native <select> restyled to match the palette and control geometry.
+   Uses customizable select (appearance: base-select) where supported so the
+   trigger, chevron, floating picker, and active checkmark follow the design
+   tokens in light and dark mode, with a clean appearance: none fallback. */
 .ui-select {
   appearance: none;
   -webkit-appearance: none;
-  height: 34px;
-  padding: 0 30px 0 var(--s-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  min-height: 34px;
+  max-width: 100%;
+  padding: 0 32px 0 var(--s-3);
   border: 1px solid var(--c-border-strong);
   border-radius: var(--r-1);
-  background: var(--c-surface);
+  background-color: var(--c-surface);
   color: var(--c-ink);
-  font: 500 13.5px var(--f-sans);
+  font: 500 13.5px/1.2 var(--f-sans);
   cursor: pointer;
+  transition:
+    background-color var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
 }
-.ui-select:hover {
+.ui-select[data-shape='pill'] {
+  min-height: 40px;
+  padding: 0 36px 0 var(--s-4);
+  border-radius: 999px;
+  font: 600 14px/1.2 var(--f-sans);
+}
+.ui-select[data-size='sm'] {
+  min-height: 36px;
+  padding: 0 32px 0 var(--s-3);
+  font: 600 13px/1 var(--f-sans);
+}
+.ui-select:hover:not(:disabled) {
   border-color: var(--c-accent);
+  background-color: var(--c-hover);
 }
 .ui-select:focus-visible {
   outline: 2px solid var(--c-accent);
-  outline-offset: 1px;
+  outline-offset: 2px;
+}
+.ui-select:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ui-select option {
+  background: var(--c-surface);
+  color: var(--c-ink);
+}
+
+/* Fallback chevron for browsers without appearance: base-select (e.g. Firefox). */
+@supports not (appearance: base-select) {
+  .ui-select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 3.5 5 7l3.5-3.5' fill='none' stroke='%235d6688' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 11px center;
+    background-size: 10px 10px;
+  }
+  .ui-select[data-shape='pill'] {
+    background-position: right 14px center;
+  }
+  .ui-select[data-size='sm'] {
+    background-position: right 12px center;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) .ui-select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 3.5 5 7l3.5-3.5' fill='none' stroke='%238e97b8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    }
+  }
+  :root[data-theme='dark'] .ui-select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 3.5 5 7l3.5-3.5' fill='none' stroke='%238e97b8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+}
+
+/* Customizable select: native top-layer picker styled with Seokdok tokens. */
+@supports (appearance: base-select) {
+  .ui-select,
+  .ui-select::picker(select) {
+    appearance: base-select;
+  }
+  .ui-select {
+    padding-inline: var(--s-3);
+  }
+  .ui-select[data-shape='pill'] {
+    padding-inline: var(--s-4);
+  }
+  .ui-select[data-size='sm'] {
+    padding-inline: var(--s-3);
+  }
+  .ui-select:open {
+    border-color: var(--c-accent);
+  }
+  .ui-select::picker-icon {
+    content: '';
+    width: 10px;
+    height: 10px;
+    flex: none;
+    margin-left: auto;
+    color: var(--c-muted);
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 3.5 5 7l3.5-3.5' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 3.5 5 7l3.5-3.5' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    transition:
+      transform var(--t-fast) var(--ease),
+      color var(--t-fast) var(--ease);
+  }
+  .ui-select:hover:not(:disabled)::picker-icon,
+  .ui-select:open::picker-icon {
+    color: var(--c-accent);
+  }
+  .ui-select:open::picker-icon {
+    transform: rotate(180deg);
+  }
+  .ui-select::picker(select) {
+    box-sizing: border-box;
+    margin-block: var(--s-1);
+    padding: var(--s-1);
+    min-width: anchor-size(width);
+    max-width: min(360px, calc(100vw - 2 * var(--s-4)));
+    max-height: min(320px, 50dvh);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--c-border-strong) transparent;
+    background: var(--c-surface);
+    border: 1px solid var(--c-border);
+    border-radius: var(--r-2);
+    box-shadow: var(--shadow-2);
+    color: var(--c-ink);
+    opacity: 0;
+    transform: translateY(-4px);
+    transition:
+      opacity var(--t-fast) var(--ease),
+      transform var(--t-fast) var(--ease),
+      display var(--t-fast) allow-discrete,
+      overlay var(--t-fast) allow-discrete;
+  }
+  .ui-select::picker(select):popover-open {
+    opacity: 1;
+    transform: none;
+  }
+  @starting-style {
+    .ui-select::picker(select):popover-open {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+  .ui-select option {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    padding: var(--s-2) var(--s-3);
+    border-radius: var(--r-1);
+    background: transparent;
+    color: var(--c-ink);
+    font: 500 13.5px/1.4 var(--f-sans);
+    cursor: pointer;
+    transition:
+      background-color var(--t-fast) var(--ease),
+      color var(--t-fast) var(--ease);
+  }
+  .ui-select option:hover:not(:disabled),
+  .ui-select option:focus-visible {
+    background: var(--c-hover);
+    outline: none;
+  }
+  .ui-select option:checked {
+    background: var(--c-accent-soft);
+    color: var(--c-accent);
+    font-weight: 600;
+  }
+  .ui-select option:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  .ui-select option::checkmark {
+    content: '';
+    order: 1;
+    margin-left: auto;
+    width: 14px;
+    height: 14px;
+    flex: none;
+    color: var(--c-accent);
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5 6.5 12 13 4.5' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5 6.5 12 13 4.5' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
 }

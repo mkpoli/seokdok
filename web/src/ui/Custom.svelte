@@ -109,18 +109,14 @@
             <label class="ui-field" title={plain(t().custom.on)}>
               <input class="ui-switch" type="checkbox" role="switch" bind:checked={rule.on} aria-label={plain(t().custom.on)} />
             </label>
-            <span class="ui-select-wrap">
-              <select class="ui-select" bind:value={rule.stage} aria-label={plain(t().custom.stage)}>
-                <option value="input">{plain(t().custom.stageInput)}</option>
-                <option value="output">{plain(t().custom.stageOutput)}</option>
-              </select>
-            </span>
-            <span class="ui-select-wrap">
-              <select class="ui-select" bind:value={rule.mode} aria-label={plain(t().custom.mode)}>
-                <option value="xform">{plain(t().custom.xform)}</option>
-                <option value="derive" disabled={rule.stage === 'input'}>{plain(t().custom.derive)}</option>
-              </select>
-            </span>
+            <select class="ui-select" bind:value={rule.stage} aria-label={plain(t().custom.stage)}>
+              <option value="input">{plain(t().custom.stageInput)}</option>
+              <option value="output">{plain(t().custom.stageOutput)}</option>
+            </select>
+            <select class="ui-select" bind:value={rule.mode} aria-label={plain(t().custom.mode)}>
+              <option value="xform">{plain(t().custom.xform)}</option>
+              <option value="derive" disabled={rule.stage === 'input'}>{plain(t().custom.derive)}</option>
+            </select>
             <input class="ui-input pat" bind:value={rule.pattern} placeholder={plain(t().custom.pattern)} aria-label={plain(t().custom.pattern)} spellcheck="false" />
             <span class="arrow" aria-hidden="true">→</span>
             <input class="ui-input pat" bind:value={rule.replace} placeholder={plain(t().custom.replace)} aria-label={plain(t().custom.replace)} spellcheck="false" />
@@ -173,11 +169,9 @@
             <input class="ui-input" bind:value={w.lemma} placeholder="짓다" aria-label={plain(t().custom.lemma)} lang="ko" />
             <span class="arrow" aria-hidden="true">→</span>
             <input class="ui-input" bind:value={w.written} placeholder="作다" aria-label={plain(t().custom.written)} lang="ko" />
-            <span class="ui-select-wrap">
-              <select class="ui-select" bind:value={w.pos} aria-label={plain(t().custom.pos)}>
-                {#each POS as p}<option value={p}>{plain(t().custom.posNames[p])}</option>{/each}
-              </select>
-            </span>
+            <select class="ui-select" bind:value={w.pos} aria-label={plain(t().custom.pos)}>
+              {#each POS as p}<option value={p}>{plain(t().custom.posNames[p])}</option>{/each}
+            </select>
             <span class="tools"><button class="icon del" onclick={() => custom.words.splice(i, 1)} aria-label={plain(t().custom.remove)}>×</button></span>
           </li>
         {:else}

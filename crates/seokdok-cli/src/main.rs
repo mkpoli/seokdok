@@ -11,7 +11,8 @@
 //! --coda entry|always|carry|simplified, --hada, --itda 有|在|在ㅆ,
 //! --old-ha (ᄒᆞ first), --sino (音讀 only). Without TEXT, lines are read from stdin.
 
-use seokdok_core::{Coda, Engine, Fragment, Itda, Options, Style};
+use seokdok_core::composer::{Composer, HangulComposer};
+use seokdok_core::{Coda, Engine, Fragment, Itda, KeyAction, KeyboardLayout, Options, Style};
 use std::io::BufRead;
 use std::path::PathBuf;
 
@@ -19,6 +20,7 @@ fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut dir = PathBuf::from("dict");
     let mut o = Options::default();
+    let mut layout = KeyboardLayout::Dubeolsik;
     let mut rest = Vec::new();
     let mut i = 0;
     while i < args.len() {
@@ -51,6 +53,13 @@ fn main() {
             }
             "--old-ha" => o.old_ha = true,
             "--sino" => o.sino_only = true,
+            "--layout" => {
+                layout = args
+                    .get(i + 1)
+                    .and_then(|s| KeyboardLayout::from_key(s))
+                    .expect("--layout dubeolsik|sebeolsik-390|sebeolsik-final|sebeolsik-yetgeul");
+                i += 1;
+            }
             _ => rest.push(std::mem::take(&mut args[i])),
         }
         i += 1;
@@ -116,6 +125,21 @@ fn main() {
         "forms" => {
             for (written, surface, lemma) in eng.written_forms() {
                 println!("{written}\t{surface}\t{lemma}");
+            }
+        }
+        "type" => {
+            for line in texts {
+                let mut c = HangulComposer::new(layout);
+                for k in line.chars() {
+                    match c.key_action(k) {
+                        Some(KeyAction::Jamo) => {
+                            c.input(k);
+                        }
+                        Some(KeyAction::Literal(lit)) => c.push_literal(lit),
+                        None => c.push_literal(k),
+                    }
+                }
+                println!("{}", c.text());
             }
         }
         other => {

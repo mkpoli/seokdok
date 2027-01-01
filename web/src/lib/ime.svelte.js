@@ -511,8 +511,11 @@ export class Ime {
       }
       this.#pushText(text)
       text = ''
-      if (this.#isKey(u)) this.composer.input(u.c)
-      else if (!this.composer.inputLetter(u.c)) this.composer.pushLiteral(u.c)
+      if (this.#isKey(u)) {
+        const action = this.composer.keyAction?.(u.c)
+        if (action?.startsWith('literal:')) this.composer.pushLiteral(action.slice(8))
+        else this.composer.input(u.c)
+      } else if (!this.composer.inputLetter(u.c)) this.composer.pushLiteral(u.c)
     }
     this.#pushText(text)
     this.#tidy()
@@ -520,7 +523,9 @@ export class Ime {
 
   /** @param {import('./sink.js').Unit} u */
   #isKey(u) {
-    return !u.finished && this.mode === 'hangul' && /^[a-zA-Z]$/.test(u.c)
+    if (u.finished || this.mode !== 'hangul') return false
+    const action = this.composer.keyAction?.(u.c)
+    return action !== undefined ? action === 'jamo' || action.startsWith('literal:') : /^[a-zA-Z]$/.test(u.c)
   }
 
   #pushText(s) {
@@ -546,7 +551,7 @@ export class Ime {
    */
   key(k) {
     if (k.repeat && this.#committedBy === k.key) return true
-    const picks = k.key === 'Enter' ? this.pre || this.segs : this.segs && /^[1-9]$/.test(k.key)
+    const picks = k.key === 'Enter' ? this.pre || this.segs : this.segs && this.open && /^[1-9]$/.test(k.key)
     const handled = this.#dispatch(k)
     this.#committedBy = picks ? k.key : null
     return handled
@@ -649,11 +654,27 @@ export class Ime {
         return true
     }
     if (key.length !== 1) return false
-    if (this.mode === 'hangul' && /[a-zA-Z]/.test(key)) {
-      if (brk && !this.pre) this.#space()
-      this.composer.input(key)
-      this.#sync()
-      return true
+    if (this.mode === 'hangul') {
+      const action = this.composer.keyAction?.(key) ?? (/[a-zA-Z]/.test(key) ? 'jamo' : '')
+      if (action === 'jamo') {
+        if (brk && !this.pre) this.#space()
+        this.composer.input(key)
+        this.#sync()
+        return true
+      }
+      if (action.startsWith('literal:')) {
+        const lit = action.slice(8)
+        if (this.pre && this.hangulOnly) {
+          this.commit()
+          this.#insert(lit)
+        } else if (this.pre) {
+          this.composer.pushLiteral(lit)
+          this.#sync()
+        } else {
+          this.#insert(lit)
+        }
+        return true
+      }
     }
     if (this.pre && this.hangulOnly) {
       this.commit()

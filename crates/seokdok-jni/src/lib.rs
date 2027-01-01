@@ -225,6 +225,13 @@ pub extern "system" fn Java_li_mkpo_seokdok_Native_keyJamo(_: JNIEnv, _: JClass,
     ffi::seokdok_key_jamo(key as u32) as jint
 }
 
+#[no_mangle]
+pub extern "system" fn Java_li_mkpo_seokdok_Native_keyJamoFor<'l>(mut env: JNIEnv<'l>, _: JClass<'l>, layout: JString<'l>, key: jint) -> jint {
+    let layout = get(&mut env, &layout).and_then(|s| CString::new(s).ok());
+    let p = layout.as_ref().map_or(ptr::null(), |c| c.as_ptr());
+    unsafe { ffi::seokdok_key_jamo_for(p, key as u32) as jint }
+}
+
 /// Whether the dictionaries have finished loading.
 #[no_mangle]
 pub extern "system" fn Java_li_mkpo_seokdok_Native_ready(_: JNIEnv, _: JClass) -> jboolean {

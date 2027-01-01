@@ -1,20 +1,63 @@
 use enum_dispatch::enum_dispatch;
 
 use crate::composer::dubeolsik::DubeolsikComposer;
+use crate::composer::sebeolsik::{self, KeyAction, KeyboardLayout, SebeolsikComposer};
 
 #[enum_dispatch(Composer)]
 #[derive(Clone, Debug)]
 pub enum HangulComposer {
     DubeolsikComposer,
+    SebeolsikComposer,
 }
 
-impl HangulComposer {    
+impl HangulComposer {
+    pub fn new(layout: KeyboardLayout) -> Self {
+        match layout {
+            KeyboardLayout::Dubeolsik => Self::DubeolsikComposer(DubeolsikComposer::new()),
+            _ => Self::SebeolsikComposer(SebeolsikComposer::new(layout)),
+        }
+    }
+
     pub fn new_dubeolsik() -> Self {
         Self::DubeolsikComposer(DubeolsikComposer::new())
     }
 
     pub fn dubeolsik_from_text(text: &str) -> Self {
         Self::DubeolsikComposer(DubeolsikComposer::from_text(text))
+    }
+
+    pub fn layout(&self) -> KeyboardLayout {
+        match self {
+            Self::DubeolsikComposer(_) => KeyboardLayout::Dubeolsik,
+            Self::SebeolsikComposer(s) => s.layout(),
+        }
+    }
+
+    /// Switch keyboard layout, preserving buffered text and `old` setting.
+    /// Reapplying the same layout preserves standalone-final state.
+    pub fn set_layout(&mut self, layout: KeyboardLayout) {
+        if self.layout() == layout {
+            return;
+        }
+        let text = self.text().to_string();
+        let old = self.old();
+        *self = match layout {
+            KeyboardLayout::Dubeolsik => {
+                let mut c = DubeolsikComposer::from_text(&text);
+                c.set_old(old);
+                Self::DubeolsikComposer(c)
+            }
+            _ => {
+                let mut c = SebeolsikComposer::from_text(layout, &text);
+                c.set_old(old);
+                Self::SebeolsikComposer(c)
+            }
+        };
+    }
+
+    /// Classify a printable/letter key under the active keyboard layout.
+    pub fn key_action(&self, key: char) -> Option<KeyAction> {
+        sebeolsik::key_action(self.layout(), key)
     }
 }
 

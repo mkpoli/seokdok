@@ -265,6 +265,17 @@ internal sealed class TypingPage : Page
             Choice(labels, at, i => Change(start, Product.HasKun ? new Sample("gksmf", "gksmf", FollowStartMode: true) : new Sample("rhdqn", "rhdqn", FollowStartMode: true), Settings.Patch("input.default_mode", modes[i]))),
             "\uE768"));
 
+        string[] kbLayouts = { "dubeolsik", "sebeolsik-390", "sebeolsik-final", "sebeolsik-yetgeul" };
+        var kbLayout = L("鍵盤 配列", "Keyboard layout");
+        Add(Card(
+            kbLayout,
+            L("두벌식과 세벌식 3-90, 최종(3-91), 옛글(3-93) 중 고릅니다.", "Choose between Dubeolsik and Sebeolsik 3-90, Final (3-91), or Yetgeul (3-93)."),
+            null,
+            Choice(new[] { L("두벌식", "Dubeolsik"), L("세벌식 3-90", "Sebeolsik 3-90"), L("세벌식 최종", "Sebeolsik Final"), L("세벌식 옛글", "Sebeolsik Yetgeul") },
+                Math.Max(0, Array.IndexOf(kbLayouts, Settings.Str("input.keyboard_layout"))),
+                i => Change(kbLayout, null, Settings.Patch("input.keyboard_layout", kbLayouts[i]))),
+            "\uE765"));
+
         var space = L("Space로 變換", "Space converts");
         Add(Card(
             space,

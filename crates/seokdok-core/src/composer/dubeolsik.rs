@@ -18,7 +18,7 @@ const CHO: &str = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
 const JUNG: &str = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ";
 const JONG: &str = "ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ";
 /// Modern letters that have a key; everything else typed is an old letter.
-const MODERN_LETTERS: &str = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎㅏㅐㅑㅒㅓㅔㅕㅖㅗㅛㅜㅠㅡㅣ";
+pub(crate) const MODERN_LETTERS: &str = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎㅏㅐㅑㅒㅓㅔㅕㅖㅗㅛㅜㅠㅡㅣ";
 const OLD_VOWELS: &str = "ㆍ";
 
 const SBASE: u32 = 0xAC00;
@@ -107,17 +107,17 @@ fn table(p: Part) -> &'static [(&'static str, char)] {
 }
 
 /// The conjoining jamo for a run of typed letters.
-fn jamo(p: Part, seq: &str) -> Option<char> {
+pub(crate) fn jamo(p: Part, seq: &str) -> Option<char> {
     table(p).iter().find(|r| r.0 == seq).map(|r| r.1)
 }
 
 /// The typed letters of a conjoining jamo.
-fn letters(p: Part, c: char) -> Option<&'static str> {
+pub(crate) fn letters(p: Part, c: char) -> Option<&'static str> {
     table(p).iter().find(|r| r.1 == c).map(|r| r.0)
 }
 
 /// The modern compatibility jamo a run spells, if it is modern.
-fn modern(p: Part, seq: &str) -> Option<char> {
+pub(crate) fn modern(p: Part, seq: &str) -> Option<char> {
     let one = |set: &str| {
         let mut cs = seq.chars();
         match (cs.next(), cs.next()) {
@@ -143,10 +143,10 @@ fn modern_letters(p: Part, c: char) -> Option<String> {
 
 /// A syllable under construction: the typed letters of each part.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-struct Syl {
-    l: String,
-    v: String,
-    t: String,
+pub(crate) struct Syl {
+    pub(crate) l: String,
+    pub(crate) v: String,
+    pub(crate) t: String,
 }
 
 impl Syl {
@@ -158,8 +158,13 @@ impl Syl {
         }
     }
 
-    fn render(&self) -> String {
+    pub(crate) fn render(&self) -> String {
         let compat = |c: char| old_jamo::COMPAT.iter().find(|r| r.0 == c).map(|r| r.1);
+        if self.l.is_empty() && self.v.is_empty() {
+            let t = jamo(Part::Jong, &self.t).expect("valid final");
+            let disp = crate::composer::sebeolsik::display_jamo(t);
+            return if disp != t { String::from(disp) } else { format!("{L_FILL}{V_FILL}{t}") };
+        }
         if self.v.is_empty() {
             let l = jamo(Part::Cho, &self.l).expect("valid initial");
             return compat(l).map(String::from).unwrap_or_else(|| format!("{l}{V_FILL}"));
@@ -186,6 +191,10 @@ impl Syl {
 
 /// The last syllable of `buf` that may still grow: its byte offset and parts.
 fn open_syllable(buf: &str) -> Option<(usize, Syl)> {
+    open_syllable_with(buf, false)
+}
+
+pub(crate) fn open_syllable_with(buf: &str, lone_jong: bool) -> Option<(usize, Syl)> {
     let mut it = buf.char_indices().rev();
     let (i, last) = it.next()?;
     // A precomposed syllable.
@@ -197,6 +206,19 @@ fn open_syllable(buf: &str) -> Option<(usize, Syl)> {
     }
     // A lone compatibility jamo.
     if ('\u{3131}'..='\u{318E}').contains(&last) {
+        if lone_jong {
+            if JONG.contains(last) {
+                return Some((i, Syl { t: modern_letters(Part::Jong, last).unwrap(), ..Syl::default() }));
+            }
+            if matches!(last, 'ㅿ' | 'ㆁ' | 'ㆆ') {
+                return Some((i, Syl { t: last.to_string(), ..Syl::default() }));
+            }
+            if let Some(c) = old_jamo::COMPAT.iter().find(|r| r.1 == last).map(|r| r.0) {
+                if let Some(t) = letters(Part::Jong, c) {
+                    return Some((i, Syl { t: t.into(), ..Syl::default() }));
+                }
+            }
+        }
         let c = old_jamo::COMPAT.iter().find(|r| r.1 == last).map(|r| r.0)?;
         if let Some(l) = letters(Part::Cho, c) {
             return Some((i, Syl { l: l.into(), ..Syl::default() }));
@@ -231,8 +253,13 @@ fn open_syllable(buf: &str) -> Option<(usize, Syl)> {
             start = j;
         }
     }
-    // A final belongs to a syllable only with both an initial and a medial.
-    let valid = (!s.l.is_empty() || !s.v.is_empty()) && (s.t.is_empty() || (!s.l.is_empty() && !s.v.is_empty()));
+    // A final belongs to a syllable only with both an initial and a medial,
+    // except a lone final typed on a Sebeolsik layout.
+    let valid = if lone_jong && s.l.is_empty() && s.v.is_empty() && !s.t.is_empty() {
+        true
+    } else {
+        (!s.l.is_empty() || !s.v.is_empty()) && (s.t.is_empty() || (!s.l.is_empty() && !s.v.is_empty()))
+    };
     valid.then_some((start, s))
 }
 

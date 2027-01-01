@@ -50,6 +50,12 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("入力 / Input") {
+                Picker("鍵盤 配列 / Keyboard layout", selection: $model.config.input.keyboardLayout) {
+                    Text("두벌식 / Dubeolsik").tag("dubeolsik")
+                    Text("세벌식 3-90 / Sebeolsik 3-90").tag("sebeolsik-390")
+                    Text("세벌식 최종 / Sebeolsik Final (3-91)").tag("sebeolsik-final")
+                    Text("세벌식 옛글 / Sebeolsik Yetgeul (3-93)").tag("sebeolsik-yetgeul")
+                }
                 Toggle("Space로 變換 / Space converts (off: Option-Return, F7, Tab)", isOn: $model.config.input.spaceConverts)
                 Toggle("옛한글 겹자모 (ㅅㄱ→ᄭ, ㅂㅇ→ㅸ) / Old Hangul clusters", isOn: $model.config.input.oldClusters)
                 Toggle("자주 고른 候補 먼저 / Put candidates you keep picking first", isOn: $model.config.input.learn)

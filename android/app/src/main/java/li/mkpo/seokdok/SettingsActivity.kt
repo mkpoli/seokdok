@@ -60,6 +60,7 @@ class SettingsActivity : Activity() {
 
         column.addView(header(R.string.section_input))
         column.addView(choice(R.string.default_mode, R.array.mode_labels, "input.default_mode", listOf("seokdok", "hangul", "latin")))
+        column.addView(choice(R.string.keyboard_layout, R.array.keyboard_layout_labels, "input.keyboard_layout", listOf("dubeolsik", "sebeolsik-390", "sebeolsik-final", "sebeolsik-yetgeul")))
         column.addView(toggle(R.string.space_converts, "input.space_converts"))
         column.addView(toggle(R.string.old_clusters, "input.old_clusters"))
         column.addView(toggle(R.string.learn, "input.learn"))

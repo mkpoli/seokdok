@@ -7,7 +7,7 @@
 
 use seokdok_core::composer::{Composer, HangulComposer};
 use seokdok_core::jamo::{is_hangul, units};
-use seokdok_core::{Candidate, Segment};
+use seokdok_core::{Candidate, KeyAction, KeyboardLayout, Segment};
 use std::sync::Arc;
 
 use crate::keys::Key;
@@ -234,6 +234,15 @@ impl Session {
         self.composer.set_old(v);
     }
 
+    /// Select the Korean keyboard layout (Dubeolsik, Sebeolsik 3-90, 3-91 Final, 3-93 Yetgeul).
+    pub fn set_keyboard_layout(&mut self, layout: KeyboardLayout) {
+        self.composer.set_layout(layout);
+    }
+
+    pub fn keyboard_layout(&self) -> KeyboardLayout {
+        self.composer.layout()
+    }
+
     /// The table of picks to rank by and add to; `None` for neither.
     pub fn set_learned(&mut self, store: Option<Arc<Store>>) {
         self.learned = store;
@@ -324,11 +333,11 @@ impl Session {
         if self.mode == Mode::Latin {
             return None;
         }
-        let jamo = key.jamo_key();
+        let ch = key.char_key();
+        let action = ch.and_then(|c| self.composer.key_action(c));
         if let Some(conv) = &self.conv {
             let walk = conv.open && self.horizontal;
             return Some(match key {
-                Key::Letter { .. } => Act::CommitThenInsert(jamo.unwrap()),
                 Key::Printable(c @ '1'..='9') if conv.open => {
                     let n = c as usize - '1' as usize;
                     let page = conv.segs[conv.focus].sel / PAGE_SIZE;
@@ -338,7 +347,11 @@ impl Session {
                         Act::Noop
                     }
                 }
-                Key::Printable(c) => Act::CommitThenLiteral(c),
+                Key::Letter { .. } | Key::Printable(_) => match action {
+                    Some(KeyAction::Jamo) => Act::CommitThenInsert(ch.unwrap()),
+                    Some(KeyAction::Literal(lit)) => Act::CommitThenLiteral(lit),
+                    None => Act::CommitThenLiteral(ch.unwrap()),
+                },
                 Key::Space { shift: false } if !self.space_converts && !conv.open => Act::CommitWith(Some(' ')),
                 Key::Space { shift: true } | Key::Up => Act::Prev,
                 Key::Space { shift: false } | Key::Down | Key::Convert => Act::Next,
@@ -359,20 +372,25 @@ impl Session {
             });
         }
         if self.composer.is_empty() {
-            return match key {
-                Key::Letter { .. } => Some(Act::Insert(jamo.unwrap())),
-                _ => None,
+            return match action {
+                Some(KeyAction::Jamo) => Some(Act::Insert(ch.unwrap())),
+                Some(KeyAction::Literal(lit)) => Some(Act::CommitWith(Some(lit))),
+                None => None,
             };
         }
         let converts = self.mode() == Mode::Seokdok;
         Some(match key {
-            Key::Letter { .. } => Act::Insert(jamo.unwrap()),
+            Key::Letter { .. } | Key::Printable(_) => match action {
+                Some(KeyAction::Jamo) => Act::Insert(ch.unwrap()),
+                Some(KeyAction::Literal(lit)) if converts => Act::Literal(lit),
+                Some(KeyAction::Literal(lit)) => Act::CommitWith(Some(lit)),
+                None if converts => Act::Literal(ch.unwrap()),
+                None => Act::CommitWith(Some(ch.unwrap())),
+            },
             Key::Space { shift: false } if converts && self.space_converts => Act::Convert(true),
             Key::Space { shift: false } if !converts => Act::CommitWith(Some(' ')),
             Key::Space { .. } if converts => Act::Literal(' '),
             Key::Space { .. } => Act::CommitWith(Some(' ')),
-            Key::Printable(c) if converts => Act::Literal(c),
-            Key::Printable(c) => Act::CommitWith(Some(c)),
             Key::Enter => Act::CommitWith(None),
             Key::Esc => Act::Cancel,
             Key::Backspace => Act::Backspace,
@@ -2422,5 +2440,81 @@ mod tests {
             }
             assert!(!s.is_composing());
         }
+    }
+
+    #[test]
+    fn sebeolsik_session_modern_old_digits_and_conversion() {
+        struct SebeolsikConv;
+        impl Converter for SebeolsikConv {
+            fn segments(&self, input: &str) -> Vec<Segment> {
+                let cands = match input {
+                    "하늘" => vec![
+                        Candidate { text: "天".into(), note: "하늘 · 訓讀".into() },
+                        Candidate { text: "하늘".into(), note: String::new() },
+                    ],
+                    "한글" => vec![
+                        Candidate { text: "韓㐎".into(), note: "한글 · 音讀".into() },
+                        Candidate { text: "한글".into(), note: String::new() },
+                    ],
+                    other => vec![Candidate { text: other.into(), note: String::new() }],
+                };
+                vec![Segment { reading: input.into(), candidates: cands }]
+            }
+        }
+        let conv = SebeolsikConv;
+        let feed_char = |s: &mut Session, ch: char| {
+            let key = if ch.is_ascii_alphabetic() {
+                Key::Letter { ch: ch.to_ascii_lowercase(), shift: ch.is_ascii_uppercase() }
+            } else {
+                Key::Printable(ch)
+            };
+            s.handle(key, &conv)
+        };
+
+        let mut s = Session::new(Mode::Seokdok, true);
+        s.set_keyboard_layout(KeyboardLayout::Sebeolsik390);
+        for k in "mfhgw".chars() {
+            assert!(feed_char(&mut s, k).eaten);
+        }
+        assert_eq!(s.buffer(), "하늘");
+        s.handle(Key::Space { shift: false }, &conv);
+        s.handle(Key::Space { shift: false }, &conv);
+        let o = feed_char(&mut s, '2');
+        assert_eq!(commit_of(&o).as_deref(), Some("하늘"));
+        assert!(!s.is_composing());
+
+        let mut s = Session::new(Mode::Seokdok, true);
+        s.set_keyboard_layout(KeyboardLayout::Sebeolsik390);
+        assert!(feed_char(&mut s, ';').eaten);
+        assert!(feed_char(&mut s, 'f').eaten);
+        assert_eq!(s.buffer(), "바");
+        s.handle(Key::Enter, &conv);
+        let o = feed_char(&mut s, 'M');
+        assert!(o.eaten);
+        assert_eq!(commit_of(&o).as_deref(), Some("1"));
+
+        let mut s = Session::new(Mode::Seokdok, true);
+        s.set_keyboard_layout(KeyboardLayout::SebeolsikFinal);
+        let o = feed_char(&mut s, '~');
+        assert!(o.eaten);
+        assert_eq!(commit_of(&o).as_deref(), Some("※"));
+        for k in "mfskgw".chars() {
+            assert!(feed_char(&mut s, k).eaten);
+        }
+        assert_eq!(s.buffer(), "한글");
+        s.handle(Key::Space { shift: false }, &conv);
+        let o = s.handle(Key::Enter, &conv);
+        assert_eq!(commit_of(&o).as_deref(), Some("韓㐎"));
+
+        let mut s = Session::new(Mode::Hangul, false);
+        s.set_keyboard_layout(KeyboardLayout::SebeolsikYetgeul);
+        for k in "mGs".chars() {
+            assert!(feed_char(&mut s, k).eaten);
+        }
+        assert_eq!(s.buffer(), "\u{1112}\u{119E}\u{11AB}");
+        s.handle(Key::Backspace, &conv);
+        assert_eq!(s.buffer(), "\u{1112}\u{119E}");
+        s.handle(Key::Backspace, &conv);
+        assert_eq!(s.buffer(), "ㅎ");
     }
 }

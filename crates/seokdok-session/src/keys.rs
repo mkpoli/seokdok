@@ -95,6 +95,15 @@ impl Key {
         }
     }
 
+    /// The ASCII character this key types (letter with Shift, or printable symbol/digit).
+    pub fn char_key(self) -> Option<char> {
+        match self {
+            Key::Letter { ch, shift } => Some(if shift { ch.to_ascii_uppercase() } else { ch }),
+            Key::Printable(c) => Some(c),
+            _ => None,
+        }
+    }
+
     /// Classify a virtual key that is not a letter. `printable` is the
     /// character the keyboard layout produces for it, if any.
     pub fn from_vk(vk: u16, shift: bool, printable: Option<char>) -> Option<Key> {

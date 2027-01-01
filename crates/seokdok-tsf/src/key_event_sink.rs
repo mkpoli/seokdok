@@ -12,7 +12,7 @@ use crate::engine_host::HOST;
 use crate::keys::Key;
 use crate::mode_key_events;
 use crate::script_cycle;
-use crate::session::{Effect, Output};
+use crate::session::{Attr, Effect, Output};
 use crate::text_service::TextService_Impl;
 
 thread_local! {
@@ -193,6 +193,7 @@ impl TextService_Impl {
             state.session.set_space_converts(cfg.input.space_converts);
             state.session.set_horizontal(cfg.input.candidate_layout == crate::config::Layout::Horizontal);
             state.session.set_old_clusters(cfg.input.old_clusters);
+            state.session.set_keyboard_layout(cfg.input.keyboard_layout.into());
             state.session.set_learned(crate::learned::shared(cfg.input.learn));
             let requested = state.mode.take_request();
             effects.extend(requested.map(|m| state.session.set_mode(m)).unwrap_or_default());
@@ -292,7 +293,8 @@ impl ITfKeyEventSink_Impl for TextService_Impl {
         };
         // A new composition may be in another field of the same context, as in
         // a browser. The borrow ends first: TSF calls back during edit sessions.
-        if matches!(key, Key::Letter { .. }) && !self.inner().session.is_composing() {
+        // Sebeolsik words can start on printable keys (e.g. ';', '\'', '0', '4'..'9').
+        if matches!(key, Key::Letter { .. } | Key::Printable(_)) && !self.inner().session.is_composing() {
             let client_id = self.inner().client_id;
             let private = crate::field_privacy::is_private(client_id, context);
             self.inner_mut().session.set_private_field(private);
@@ -302,7 +304,11 @@ impl ITfKeyEventSink_Impl for TextService_Impl {
         self.inner_mut().current_key = Some(key);
         let output = self.handle_key(key);
         crate::debug_log::log(|| format!("OnKeyDown vk={:#x} lparam={:#x} eaten={} effects={:?} ctx={:?}", wparam.0, lparam.0, output.eaten, output.effects, windows::core::Interface::as_raw(context)));
-        if key.switches_mode() || matches!(key, Key::Enter | Key::Printable('1'..='9')) && output.effects.iter().any(|e| matches!(e, Effect::Commit(_))) {
+        let started_input = output.effects.iter().any(|e| matches!(e, Effect::Preedit(runs) if runs.iter().any(|r| r.attr == Attr::Input)));
+        if key.switches_mode()
+            || (matches!(key, Key::Enter) || (matches!(key, Key::Printable('1'..='9')) && !started_input))
+                && output.effects.iter().any(|e| matches!(e, Effect::Commit(_)))
+        {
             COMMITTED_BY.with(|c| c.set(Some((wparam.0 & 0xFFFF) as u16)));
         }
         if !output.eaten {

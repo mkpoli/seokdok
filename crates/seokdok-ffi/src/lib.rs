@@ -107,6 +107,7 @@ impl Ime {
         self.session.set_space_converts(cfg.input.space_converts);
         self.session.set_horizontal(cfg.input.candidate_layout == Layout::Horizontal);
         self.session.set_old_clusters(cfg.input.old_clusters);
+        self.session.set_keyboard_layout(cfg.input.keyboard_layout.into());
         self.session.set_learned(learned::shared(cfg.input.learn));
         self.keyboard.set_keys(&cfg.input.keys);
         self.keyboard.reset();
@@ -508,11 +509,35 @@ pub unsafe extern "C" fn seokdok_mode_control(ime: *mut Ime) {
     ime.apply(stepped.effects);
 }
 
-/// The jamo a 두벌식 key types (`key` is a Latin letter, upper case for the
-/// Shift layer), or 0. For labelling on-screen keys.
+/// The jamo or remapped symbol a key types in the configured keyboard layout
+/// (`key` is an ASCII character, upper case for the Shift layer), or 0.
 #[no_mangle]
 pub extern "C" fn seokdok_key_jamo(key: u32) -> u32 {
-    char::from_u32(key).and_then(seokdok_core::composer::dubeolsik::key_to_jamo).map_or(0, |j| j as u32)
+    let layout: seokdok_core::KeyboardLayout = config::current().input.keyboard_layout.into();
+    char::from_u32(key)
+        .and_then(|c| seokdok_core::sebeolsik::key_display(layout, c))
+        .map_or(0, |j| j as u32)
+}
+
+/// The jamo or remapped symbol a key types in `layout` (`dubeolsik`,
+/// `sebeolsik-390`, `sebeolsik-final`, `sebeolsik-yetgeul`), or 0.
+///
+/// # Safety
+/// `layout` is NULL (meaning 두벌식) or a NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn seokdok_key_jamo_for(layout: *const c_char, key: u32) -> u32 {
+    let layout = if layout.is_null() {
+        seokdok_core::KeyboardLayout::Dubeolsik
+    } else {
+        CStr::from_ptr(layout)
+            .to_str()
+            .ok()
+            .and_then(seokdok_core::KeyboardLayout::from_key)
+            .unwrap_or_default()
+    };
+    char::from_u32(key)
+        .and_then(|c| seokdok_core::sebeolsik::key_display(layout, c))
+        .map_or(0, |j| j as u32)
 }
 
 /// Whether the dictionaries have finished loading (conversion works before

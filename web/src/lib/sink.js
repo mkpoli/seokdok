@@ -152,7 +152,10 @@ export class Sink {
   }
 
   #isKorean(u) {
-    return HANGUL.test(u.c) || (this.ime.mode === 'hangul' && !u.finished && LATIN.test(u.c))
+    if (HANGUL.test(u.c)) return true
+    if (this.ime.mode !== 'hangul' || u.finished) return false
+    const action = this.ime.composer.keyAction?.(u.c)
+    return action !== undefined ? action === 'jamo' || action.startsWith('literal:') : LATIN.test(u.c)
   }
 
   /** @param {{ inputType?: string }} [e] */

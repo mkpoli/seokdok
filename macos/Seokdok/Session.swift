@@ -158,6 +158,7 @@ enum ConfigFile {
 struct Config: Codable, Equatable {
     struct Input: Codable, Equatable {
         var defaultMode = "seokdok"
+        var keyboardLayout = "dubeolsik"
         var spaceConverts = true
         var candidateLayout = "vertical"
         var oldClusters = false

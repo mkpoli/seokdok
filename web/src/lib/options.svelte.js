@@ -4,8 +4,9 @@
 // The 音讀 page (data-product on its <html>) keeps to its own key and script.
 const EUMDOK = typeof document !== 'undefined' && document.documentElement?.dataset?.product === 'eumdok'
 const PAGE = EUMDOK ? { key: 'eumdok:options', script: 'sino' } : { key: 'seokdok:options', script: 'seokdok' }
-const DEFAULTS = { rubyPosition: 'above', spaceMode: 'convert', layout: 'vertical', oldClusters: false, learn: true, style: 'surface', fragment: 'absorb', coda: 'entry', hadaKun: false, itda: '有', oldHa: false, script: PAGE.script }
+const DEFAULTS = { rubyPosition: 'above', keyboardLayout: 'dubeolsik', spaceMode: 'convert', layout: 'vertical', oldClusters: false, learn: true, style: 'surface', fragment: 'absorb', coda: 'entry', hadaKun: false, itda: '有', oldHa: false, script: PAGE.script }
 const CODAS = ['entry', 'always', 'carry', 'simplified']
+const KEYBOARD_LAYOUTS = ['dubeolsik', 'sebeolsik-390', 'sebeolsik-final', 'sebeolsik-yetgeul']
 
 function load() {
   let stored = {}
@@ -21,6 +22,7 @@ function load() {
     o.coda = ca && rs ? 'simplified' : ca ? 'always' : rs ? 'carry' : 'entry'
   }
   if (!CODAS.includes(o.coda)) o.coda = DEFAULTS.coda
+  if (!KEYBOARD_LAYOUTS.includes(o.keyboardLayout)) o.keyboardLayout = DEFAULTS.keyboardLayout
   if (!(EUMDOK ? ['sino', 'hangul'] : ['seokdok', 'sino', 'hangul']).includes(o.script)) o.script = DEFAULTS.script
   if (!['有', '在', '在ㅆ'].includes(o.itda)) o.itda = DEFAULTS.itda
   if (!['above', 'right'].includes(o.rubyPosition)) o.rubyPosition = DEFAULTS.rubyPosition

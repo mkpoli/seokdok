@@ -15,6 +15,8 @@
   let pick = $state('surface')
   let on = $state(true)
   let seg = $state(1)
+  let layout = $state('dubeolsik')
+  let stage = $state('output')
 </script>
 
 <main class="section">
@@ -66,6 +68,21 @@
       {#each ['한', '韓', 'EN'] as l, i}<button aria-pressed={seg === i} onclick={() => (seg = i)}>{l}</button>{/each}
     </div>
     <input class="ui-input" placeholder="Search" aria-label="search" />
+  </div>
+  <div class="row">
+    <select class="ui-select" bind:value={stage} aria-label="Rule stage">
+      <option value="input">Input (Hangul)</option>
+      <option value="output">Output (candidates)</option>
+    </select>
+    <select class="ui-select" data-shape="pill" data-size="sm" bind:value={layout} aria-label="Keyboard layout">
+      <option value="dubeolsik">두벌식</option>
+      <option value="sebeolsik-390">세벌식 390</option>
+      <option value="sebeolsik-final">세벌식 최종</option>
+      <option value="sebeolsik-yetgeul">세벌식 옛글</option>
+    </select>
+    <select class="ui-select" data-shape="pill" disabled aria-label="Disabled select">
+      <option>Disabled</option>
+    </select>
   </div>
 
   <h2>Keys</h2>

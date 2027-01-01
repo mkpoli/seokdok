@@ -140,7 +140,7 @@
 
     <label class="pick">
       <span class="label">{@html r(d.filter)}</span>
-      <select class="ui-input" value={file} onchange={(e) => choose(e.currentTarget.value)}>
+      <select class="ui-select" data-shape="pill" value={file} onchange={(e) => choose(e.currentTarget.value)}>
         <option value="">{plain(d.all)} ({fmt(shown)})</option>
         {#each FILES as f (f.stem)}
           <option value={f.stem}>{plain(name(f.stem))} · {f.stem} ({fmt(counts[f.stem] ?? 0)})</option>

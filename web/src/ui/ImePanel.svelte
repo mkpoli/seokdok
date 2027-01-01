@@ -252,7 +252,7 @@
         <button aria-pressed={ime.mode === 'hangul'} title={plain(t().ime.hangulTip)} onclick={() => ime.mode !== 'hangul' && ime.toggleMode()}>{@html r(t().ime.hangul)}</button>
         <button aria-pressed={ime.mode === 'ascii'} title={plain(t().ime.asciiTip)} onclick={() => ime.mode !== 'ascii' && ime.toggleMode()}>{@html r(t().ime.ascii)}</button>
       </div>
-      <select class="kb-select" aria-label={plain(t().options.keyboardLayout)} title={plain(t().options.keyboardLayoutTip)} bind:value={options.keyboardLayout}>
+      <select class="ui-select" data-shape="pill" data-size="sm" aria-label={plain(t().options.keyboardLayout)} title={plain(t().options.keyboardLayoutTip)} bind:value={options.keyboardLayout}>
         <option value="dubeolsik">{plain(t().options.kbDubeolsik)}</option>
         <option value="sebeolsik-390">{plain(t().options.kb390)}</option>
         <option value="sebeolsik-final">{plain(t().options.kbFinal)}</option>
@@ -467,19 +467,6 @@
     align-items: center;
     gap: var(--s-3) var(--s-4);
     margin-bottom: var(--s-3);
-  }
-  .kb-select {
-    height: 30px;
-    padding: 0 24px 0 10px;
-    border: 1px solid var(--c-border);
-    border-radius: var(--r-1);
-    background: var(--c-surface);
-    color: var(--c-ink);
-    font: 600 13px/1 var(--f-sans);
-    cursor: pointer;
-  }
-  .kb-select:hover {
-    border-color: var(--c-ink-3, var(--c-muted));
   }
   .opts {
     position: relative;

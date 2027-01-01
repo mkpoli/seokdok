@@ -2,6 +2,16 @@
 
 Changes that people typing or reading with 釋讀 can notice, by the date they reached `main`. The site follows `main`. Installers follow when they are next rebuilt, so a download can be behind the newest entry. Every commit is in `git log`.
 
+## 2027-01-02
+
+### Input
+- Added Sebeolsik (`세벌식`) keyboard layouts: `3-90`, `3-91 Final` (`최종`), and `3-93 Yetgeul` (`옛글`) alongside Dubeolsik, with canonical `libhangul` keymaps (including number/symbol keys and Old Hangul composition), layout switching across web, Windows (TSF + Settings app), macOS, iOS, Android, and fcitx5.
+- Fixed Windows Settings live preview/refresh, TSF layout initialization, and JIS physical scan-code normalization for Sebeolsik number/symbol keys.
+
+### Conversion & Web
+- Unified 末音添記 handling and added an `ㅇ`-omission option.
+- Deferred `Space` keydown to input while the web textarea holds keyboard text.
+
 ## 2026-12-04
 
 ### Conversion

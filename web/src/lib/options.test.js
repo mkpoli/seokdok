@@ -70,3 +70,18 @@ test('the 末音添記 coda setting starts at entry, drops unknown values, and m
     expect(mod.options.coda).toBe(want)
   }
 })
+
+test('the keyboardLayout setting defaults to dubeolsik and accepts all 3 Sebeolsik layouts', async () => {
+  expect(DEFAULTS.keyboardLayout).toBe('dubeolsik')
+  for (const [stored, want] of [
+    ['dubeolsik', 'dubeolsik'],
+    ['sebeolsik-390', 'sebeolsik-390'],
+    ['sebeolsik-final', 'sebeolsik-final'],
+    ['sebeolsik-yetgeul', 'sebeolsik-yetgeul'],
+    ['invalid', 'dubeolsik'],
+  ]) {
+    globalThis.localStorage = { getItem: () => JSON.stringify({ keyboardLayout: stored }), setItem() {} }
+    const mod = await import(`./options.svelte.js?kb=${stored}`)
+    expect(mod.options.keyboardLayout).toBe(want)
+  }
+})

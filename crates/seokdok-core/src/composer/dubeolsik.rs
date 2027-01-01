@@ -12,13 +12,13 @@
 //! made only of modern letters (ㅅ+ㄱ → ᄭ, ㅂ+ㅇ → ㅸ) need the `old`
 //! switch, because without it ordinary typing such as ㅎㅎ must stay apart.
 
-use crate::old_jamo;
+use crate::{composer::hangul_composer::{Composer, Part}, old_jamo};
 
 const CHO: &str = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
 const JUNG: &str = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ";
 const JONG: &str = "ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ";
 /// Modern letters that have a key; everything else typed is an old letter.
-const MODERN_LETTERS: &str = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎㅏㅐㅑㅒㅓㅔㅕㅖㅗㅛㅜㅠㅡㅣ";
+pub(crate) const MODERN_LETTERS: &str = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎㅏㅐㅑㅒㅓㅔㅕㅖㅗㅛㅜㅠㅡㅣ";
 const OLD_VOWELS: &str = "ㆍ";
 
 const SBASE: u32 = 0xAC00;
@@ -98,13 +98,6 @@ pub fn is_vowel(j: char) -> bool {
     JUNG.contains(j) || OLD_VOWELS.contains(j)
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Part {
-    Cho,
-    Jung,
-    Jong,
-}
-
 fn table(p: Part) -> &'static [(&'static str, char)] {
     match p {
         Part::Cho => old_jamo::CHO,
@@ -114,17 +107,17 @@ fn table(p: Part) -> &'static [(&'static str, char)] {
 }
 
 /// The conjoining jamo for a run of typed letters.
-fn jamo(p: Part, seq: &str) -> Option<char> {
+pub(crate) fn jamo(p: Part, seq: &str) -> Option<char> {
     table(p).iter().find(|r| r.0 == seq).map(|r| r.1)
 }
 
 /// The typed letters of a conjoining jamo.
-fn letters(p: Part, c: char) -> Option<&'static str> {
+pub(crate) fn letters(p: Part, c: char) -> Option<&'static str> {
     table(p).iter().find(|r| r.1 == c).map(|r| r.0)
 }
 
 /// The modern compatibility jamo a run spells, if it is modern.
-fn modern(p: Part, seq: &str) -> Option<char> {
+pub(crate) fn modern(p: Part, seq: &str) -> Option<char> {
     let one = |set: &str| {
         let mut cs = seq.chars();
         match (cs.next(), cs.next()) {
@@ -150,10 +143,10 @@ fn modern_letters(p: Part, c: char) -> Option<String> {
 
 /// A syllable under construction: the typed letters of each part.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-struct Syl {
-    l: String,
-    v: String,
-    t: String,
+pub(crate) struct Syl {
+    pub(crate) l: String,
+    pub(crate) v: String,
+    pub(crate) t: String,
 }
 
 impl Syl {
@@ -165,8 +158,13 @@ impl Syl {
         }
     }
 
-    fn render(&self) -> String {
+    pub(crate) fn render(&self) -> String {
         let compat = |c: char| old_jamo::COMPAT.iter().find(|r| r.0 == c).map(|r| r.1);
+        if self.l.is_empty() && self.v.is_empty() {
+            let t = jamo(Part::Jong, &self.t).expect("valid final");
+            let disp = crate::composer::sebeolsik::display_jamo(t);
+            return if disp != t { String::from(disp) } else { format!("{L_FILL}{V_FILL}{t}") };
+        }
         if self.v.is_empty() {
             let l = jamo(Part::Cho, &self.l).expect("valid initial");
             return compat(l).map(String::from).unwrap_or_else(|| format!("{l}{V_FILL}"));
@@ -193,6 +191,10 @@ impl Syl {
 
 /// The last syllable of `buf` that may still grow: its byte offset and parts.
 fn open_syllable(buf: &str) -> Option<(usize, Syl)> {
+    open_syllable_with(buf, false)
+}
+
+pub(crate) fn open_syllable_with(buf: &str, lone_jong: bool) -> Option<(usize, Syl)> {
     let mut it = buf.char_indices().rev();
     let (i, last) = it.next()?;
     // A precomposed syllable.
@@ -204,6 +206,19 @@ fn open_syllable(buf: &str) -> Option<(usize, Syl)> {
     }
     // A lone compatibility jamo.
     if ('\u{3131}'..='\u{318E}').contains(&last) {
+        if lone_jong {
+            if JONG.contains(last) {
+                return Some((i, Syl { t: modern_letters(Part::Jong, last).unwrap(), ..Syl::default() }));
+            }
+            if matches!(last, 'ㅿ' | 'ㆁ' | 'ㆆ') {
+                return Some((i, Syl { t: last.to_string(), ..Syl::default() }));
+            }
+            if let Some(c) = old_jamo::COMPAT.iter().find(|r| r.1 == last).map(|r| r.0) {
+                if let Some(t) = letters(Part::Jong, c) {
+                    return Some((i, Syl { t: t.into(), ..Syl::default() }));
+                }
+            }
+        }
         let c = old_jamo::COMPAT.iter().find(|r| r.1 == last).map(|r| r.0)?;
         if let Some(l) = letters(Part::Cho, c) {
             return Some((i, Syl { l: l.into(), ..Syl::default() }));
@@ -238,64 +253,71 @@ fn open_syllable(buf: &str) -> Option<(usize, Syl)> {
             start = j;
         }
     }
-    // A final belongs to a syllable only with both an initial and a medial.
-    let valid = (!s.l.is_empty() || !s.v.is_empty()) && (s.t.is_empty() || (!s.l.is_empty() && !s.v.is_empty()));
+    // A final belongs to a syllable only with both an initial and a medial,
+    // except a lone final typed on a Sebeolsik layout.
+    let valid = if lone_jong && s.l.is_empty() && s.v.is_empty() && !s.t.is_empty() {
+        true
+    } else {
+        (!s.l.is_empty() || !s.v.is_empty()) && (s.t.is_empty() || (!s.l.is_empty() && !s.v.is_empty()))
+    };
     valid.then_some((start, s))
 }
 
 /// The Hangul composition buffer.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Composer {
+pub struct DubeolsikComposer {
     buf: String,
     old: bool,
 }
 
-impl Composer {
+impl DubeolsikComposer {
     pub fn new() -> Self {
         Self::default()
     }
 
     pub fn from_text(text: &str) -> Self {
-        Composer { buf: text.to_string(), old: false }
+        DubeolsikComposer { buf: text.to_string(), old: false }
     }
+}
 
+impl Composer for DubeolsikComposer {
     /// Let modern letters form old clusters (ㅅ+ㄱ → ᄭ, ㅂ+ㅇ → ㅸ, ㆍ+ㆍ is
     /// always allowed since it holds an old letter).
-    pub fn set_old(&mut self, old: bool) {
+    fn set_old(&mut self, old: bool) {
         self.old = old;
     }
 
-    pub fn old(&self) -> bool {
+    fn old(&self) -> bool {
         self.old
     }
 
-    pub fn text(&self) -> &str {
+    fn text(&self) -> &str {
         &self.buf
     }
 
-    pub fn set_text(&mut self, text: &str) {
+    fn set_text(&mut self, text: &str) {
         self.buf = text.to_string();
     }
 
-    pub fn is_empty(&self) -> bool {
+    fn is_empty(&self) -> bool {
         self.buf.is_empty()
     }
 
-    pub fn clear(&mut self) {
+    fn clear(&mut self) {
         self.buf.clear();
     }
 
-    pub fn take(&mut self) -> String {
+    fn take(&mut self) -> String {
         std::mem::take(&mut self.buf)
     }
 
     /// Append a character that is not a jamo key (space, digit, punctuation).
-    pub fn push_literal(&mut self, c: char) {
+    fn push_literal(&mut self, c: char) {
         self.buf.push(c);
     }
 
     /// Feed a key. Returns false when the key is not a 두벌식 letter.
-    pub fn input(&mut self, key: char) -> bool {
+    fn input(&mut self, key: char) -> bool {
         match key_to_jamo(key) {
             Some(j) => {
                 self.input_jamo(j);
@@ -309,7 +331,7 @@ impl Composer {
     /// ㅸ. A joined letter goes in letter by letter, as typed on the keys. An old
     /// one (ㅸ) stays joined whatever the `old` switch says, since the keyboard
     /// joined it. Returns false for anything else.
-    pub fn input_letter(&mut self, compat: char) -> bool {
+    fn input_letter(&mut self, compat: char) -> bool {
         let Some(c) = old_jamo::COMPAT.iter().find(|r| r.1 == compat).map(|r| r.0) else {
             return false;
         };
@@ -333,7 +355,7 @@ impl Composer {
     }
 
     /// Feed one jamo (as returned by [`key_to_jamo`]).
-    pub fn input_jamo(&mut self, j: char) {
+    fn input_jamo(&mut self, j: char) {
         let Some((at, mut s)) = open_syllable(&self.buf) else {
             self.buf.push_str(&Syl::of(j).render());
             return;
@@ -393,7 +415,7 @@ impl Composer {
     }
 
     /// Remove one typed letter (or one literal character). Returns false when empty.
-    pub fn backspace(&mut self) -> bool {
+    fn backspace(&mut self) -> bool {
         let Some((at, mut s)) = open_syllable(&self.buf) else {
             return self.buf.pop().is_some();
         };
@@ -422,7 +444,7 @@ mod tests {
     }
 
     fn type_with(keys: &str, old: bool) -> String {
-        let mut c = Composer::new();
+        let mut c = DubeolsikComposer::new();
         c.set_old(old);
         for k in keys.chars() {
             if !c.input(k) {
@@ -436,10 +458,10 @@ mod tests {
     fn a_stray_final_is_not_swallowed() {
         for head in ["\u{119E}", "\u{D7B0}", "\u{115F}\u{119E}"] {
             let text = format!("{head}\u{11AF}");
-            let mut c = Composer::from_text(&text);
+            let mut c = DubeolsikComposer::from_text(&text);
             c.input('r');
             assert_eq!(c.text(), format!("{text}ㄱ"));
-            let mut c = Composer::from_text(&text);
+            let mut c = DubeolsikComposer::from_text(&text);
             c.backspace();
             assert_eq!(c.text(), head);
         }
@@ -592,7 +614,7 @@ mod tests {
     }
 
     fn send_letters(letters: &str) -> String {
-        let mut c = Composer::new();
+        let mut c = DubeolsikComposer::new();
         for l in letters.chars() {
             assert!(c.input_letter(l), "{l}");
         }
@@ -632,7 +654,7 @@ mod tests {
 
     #[test]
     fn not_every_character_is_a_letter() {
-        let mut c = Composer::new();
+        let mut c = DubeolsikComposer::new();
         for ch in ['a', '1', '가', '\u{3164}', '\u{1100}'] {
             assert!(!c.input_letter(ch), "{ch}");
         }
@@ -652,22 +674,22 @@ mod tests {
 
     #[test]
     fn old_text_reopens_and_backspaces_by_letter() {
-        let mut c = Composer::from_text("ᄒᆞᆫ");
+        let mut c = DubeolsikComposer::from_text("ᄒᆞᆫ");
         c.backspace();
         assert_eq!(c.text(), "\u{1112}\u{119E}");
         c.backspace();
         assert_eq!(c.text(), "ㅎ");
-        let mut c = Composer::from_text("\u{1100}\u{11A2}");
+        let mut c = DubeolsikComposer::from_text("\u{1100}\u{11A2}");
         c.backspace();
         assert_eq!(c.text(), "\u{1100}\u{119E}");
-        let mut c = Composer::from_text("\u{1112}\u{119E}");
+        let mut c = DubeolsikComposer::from_text("\u{1112}\u{119E}");
         c.input('s');
         assert_eq!(c.text(), "\u{1112}\u{119E}\u{11AB}");
     }
 
     #[test]
     fn backspace_is_jamo_level() {
-        let mut c = Composer::new();
+        let mut c = DubeolsikComposer::new();
         for k in "rhksk".chars() {
             c.input(k);
         }
@@ -687,7 +709,7 @@ mod tests {
 
     #[test]
     fn backspace_splits_complex_coda() {
-        let mut c = Composer::from_text("값");
+        let mut c = DubeolsikComposer::from_text("값");
         c.backspace();
         assert_eq!(c.text(), "갑");
         c.backspace();
@@ -698,7 +720,7 @@ mod tests {
 
     #[test]
     fn backspace_crosses_syllables_and_literals() {
-        let mut c = Composer::from_text("한 글");
+        let mut c = DubeolsikComposer::from_text("한 글");
         c.backspace();
         assert_eq!(c.text(), "한 그");
         c.backspace();
@@ -713,7 +735,7 @@ mod tests {
 
     #[test]
     fn backspace_then_retype() {
-        let mut c = Composer::new();
+        let mut c = DubeolsikComposer::new();
         for k in "rkr".chars() {
             c.input(k);
         }

@@ -6,7 +6,7 @@
 //! The file and the settings screens edit the same [`Config`]. Every field has
 //! a default, so a partial or malformed file still loads.
 
-use seokdok_core::{Coda, Fragment, Itda, Options, Style};
+use seokdok_core::{Coda, Fragment, Itda, KeyboardLayout, Options, Style};
 use seokdok_product::{Product, CURRENT};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -132,6 +132,36 @@ pub enum CodaOpt {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum KeyboardLayoutOpt {
+    #[default]
+    #[serde(rename = "dubeolsik")]
+    Dubeolsik,
+    #[serde(rename = "sebeolsik-390")]
+    Sebeolsik390,
+    #[serde(rename = "sebeolsik-final")]
+    SebeolsikFinal,
+    #[serde(rename = "sebeolsik-yetgeul")]
+    SebeolsikYetgeul,
+}
+
+impl KeyboardLayoutOpt {
+    pub fn key(self) -> &'static str {
+        KeyboardLayout::from(self).key()
+    }
+}
+
+impl From<KeyboardLayoutOpt> for KeyboardLayout {
+    fn from(o: KeyboardLayoutOpt) -> KeyboardLayout {
+        match o {
+            KeyboardLayoutOpt::Dubeolsik => KeyboardLayout::Dubeolsik,
+            KeyboardLayoutOpt::Sebeolsik390 => KeyboardLayout::Sebeolsik390,
+            KeyboardLayoutOpt::SebeolsikFinal => KeyboardLayout::SebeolsikFinal,
+            KeyboardLayoutOpt::SebeolsikYetgeul => KeyboardLayout::SebeolsikYetgeul,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Layout {
     #[default]
@@ -165,6 +195,8 @@ pub enum CandidateTheme {
 #[serde(default)]
 pub struct Input {
     pub default_mode: InputMode,
+    /// Korean keyboard layout (dubeolsik, sebeolsik-390, sebeolsik-final, sebeolsik-yetgeul).
+    pub keyboard_layout: KeyboardLayoutOpt,
     /// Space converts the composition. When false, Space inserts a space and
     /// only the convert keys and Tab convert.
     pub space_converts: bool,
@@ -186,6 +218,7 @@ impl Default for Input {
     fn default() -> Self {
         Input {
             default_mode: InputMode::Seokdok,
+            keyboard_layout: KeyboardLayoutOpt::Dubeolsik,
             space_converts: true,
             candidate_layout: Layout::Vertical,
             old_clusters: false,
@@ -495,6 +528,12 @@ impl Config {
 #   hangul  = type Hangul without conversion
 #   latin   = pass keys through
 default_mode = \"{mode}\"
+# Korean keyboard layout.
+#   dubeolsik         = 두벌식 (KS X 5002)
+#   sebeolsik-390     = 세벌식 3-90
+#   sebeolsik-final   = 세벌식 최종 (3-91)
+#   sebeolsik-yetgeul = 세벌식 옛글 (3-93)
+keyboard_layout = \"{keyboard_layout}\"
 # Space converts the composition.  (true | false)
 # When false, Space inserts a space; the convert keys below and Tab convert.
 space_converts = {space}
@@ -614,6 +653,7 @@ candidate_theme = \"{candidate_theme}\"
 [composition]
 {composition}",
             mode = mode,
+            keyboard_layout = self.input.keyboard_layout.key(),
             space = self.input.space_converts,
             old = self.input.old_clusters,
             learn = self.input.learn,
@@ -914,6 +954,7 @@ mod tests {
         Config {
             input: Input {
                 default_mode: InputMode::Hangul,
+                keyboard_layout: KeyboardLayoutOpt::Sebeolsik390,
                 space_converts: false,
                 candidate_layout: Layout::Horizontal,
                 old_clusters: true,

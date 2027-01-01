@@ -151,6 +151,7 @@
     ime.setHangulOnly(options.script === 'hangul')
     ime.spaceMode = options.spaceMode
     ime.layout = options.layout
+    ime.composer.setLayout?.(options.keyboardLayout)
     ime.composer.setOld(options.oldClusters)
     ime.learner = options.learn ? picks : null
   })
@@ -251,6 +252,12 @@
         <button aria-pressed={ime.mode === 'hangul'} title={plain(t().ime.hangulTip)} onclick={() => ime.mode !== 'hangul' && ime.toggleMode()}>{@html r(t().ime.hangul)}</button>
         <button aria-pressed={ime.mode === 'ascii'} title={plain(t().ime.asciiTip)} onclick={() => ime.mode !== 'ascii' && ime.toggleMode()}>{@html r(t().ime.ascii)}</button>
       </div>
+      <select class="kb-select" aria-label={plain(t().options.keyboardLayout)} title={plain(t().options.keyboardLayoutTip)} bind:value={options.keyboardLayout}>
+        <option value="dubeolsik">{plain(t().options.kbDubeolsik)}</option>
+        <option value="sebeolsik-390">{plain(t().options.kb390)}</option>
+        <option value="sebeolsik-final">{plain(t().options.kbFinal)}</option>
+        <option value="sebeolsik-yetgeul">{plain(t().options.kbYetgeul)}</option>
+      </select>
       <label class="ui-field"><input class="ui-switch" type="checkbox" role="switch" bind:checked={showRuby} />{@html r(t().ime.ruby)}</label>
       <details class="opts">
         <summary class="btn" data-size="sm">
@@ -268,6 +275,15 @@
                 {/if}
                 <button aria-pressed={options.script === 'sino'} onclick={() => (options.script = 'sino')}>{@html r(t().options.sinoSwitch)}</button>
                 <button aria-pressed={options.script === 'hangul'} onclick={() => (options.script = 'hangul')}>{@html r(t().options.hangulSwitch)}</button>
+              </div>
+            </div>
+            <div class="row" title={plain(t().options.keyboardLayoutTip)}>
+              <span>{@html r(t().options.keyboardLayout)}</span>
+              <div class="seg" role="group" aria-label={plain(t().options.keyboardLayout)}>
+                <button aria-pressed={options.keyboardLayout === 'dubeolsik'} onclick={() => (options.keyboardLayout = 'dubeolsik')}>{@html r(t().options.kbDubeolsik)}</button>
+                <button aria-pressed={options.keyboardLayout === 'sebeolsik-390'} onclick={() => (options.keyboardLayout = 'sebeolsik-390')}>{@html r(t().options.kb390)}</button>
+                <button aria-pressed={options.keyboardLayout === 'sebeolsik-final'} onclick={() => (options.keyboardLayout = 'sebeolsik-final')}>{@html r(t().options.kbFinal)}</button>
+                <button aria-pressed={options.keyboardLayout === 'sebeolsik-yetgeul'} onclick={() => (options.keyboardLayout = 'sebeolsik-yetgeul')}>{@html r(t().options.kbYetgeul)}</button>
               </div>
             </div>
             <div class="row" title={plain(t().options.layoutTip)}>
@@ -437,7 +453,7 @@
   </div>
 
   {#if showKeys}
-    <Keyboard {ime} focus={() => sink.focus()} />
+    <Keyboard {ime} layout={options.keyboardLayout} focus={() => sink.focus()} />
   {/if}
 </section>
 
@@ -451,6 +467,19 @@
     align-items: center;
     gap: var(--s-3) var(--s-4);
     margin-bottom: var(--s-3);
+  }
+  .kb-select {
+    height: 30px;
+    padding: 0 24px 0 10px;
+    border: 1px solid var(--c-border);
+    border-radius: var(--r-1);
+    background: var(--c-surface);
+    color: var(--c-ink);
+    font: 600 13px/1 var(--f-sans);
+    cursor: pointer;
+  }
+  .kb-select:hover {
+    border-color: var(--c-ink-3, var(--c-muted));
   }
   .opts {
     position: relative;

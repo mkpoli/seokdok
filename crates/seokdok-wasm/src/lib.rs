@@ -9,8 +9,8 @@
 //! engine.read('天을 見ㅆ다')      // '하늘을 봤다'
 //! ```
 
-use seokdok_core::dubeolsik;
-use seokdok_core::{Coda, Engine as Core, Fragment, Itda, Options, Style};
+use seokdok_core::composer::{Composer as CoreComposer, HangulComposer, dubeolsik, sebeolsik};
+use seokdok_core::{Coda, Engine as Core, Fragment, Itda, KeyAction, KeyboardLayout, Options, Style};
 use serde_json::{json, Value};
 use wasm_bindgen::prelude::*;
 
@@ -190,14 +190,14 @@ fn to_js_string(v: &Value) -> String {
 /// A 두벌식 composition buffer: feed QWERTY keys, read Hangul.
 #[wasm_bindgen]
 pub struct Composer {
-    inner: dubeolsik::Composer,
+    inner: HangulComposer,
 }
 
 #[wasm_bindgen]
 impl Composer {
     #[wasm_bindgen(constructor)]
     pub fn new() -> Composer {
-        Composer { inner: dubeolsik::Composer::new() }
+        Composer { inner: HangulComposer::new_dubeolsik() }
     }
 
     /// Feed one key (QWERTY letter, Shift as upper case). Returns false when
@@ -240,6 +240,23 @@ impl Composer {
     #[wasm_bindgen(js_name = setOld)]
     pub fn set_old(&mut self, old: bool) {
         self.inner.set_old(old);
+    }
+
+    /// Select the Korean keyboard layout (`dubeolsik`, `sebeolsik-390`,
+    /// `sebeolsik-final`, `sebeolsik-yetgeul`).
+    #[wasm_bindgen(js_name = setLayout)]
+    pub fn set_layout(&mut self, layout: &str) {
+        self.inner.set_layout(KeyboardLayout::from_key(layout).unwrap_or_default());
+    }
+
+    /// Classify a key under the active layout: `"jamo"`, `"literal:<ch>"`, or `""`.
+    #[wasm_bindgen(js_name = keyAction)]
+    pub fn key_action(&self, key: &str) -> String {
+        match key.chars().next().and_then(|c| self.inner.key_action(c)) {
+            Some(KeyAction::Jamo) => "jamo".to_string(),
+            Some(KeyAction::Literal(lit)) => format!("literal:{lit}"),
+            None => String::new(),
+        }
     }
 
     pub fn clear(&mut self) {
@@ -312,4 +329,12 @@ impl Learned {
 #[wasm_bindgen(js_name = keyToJamo)]
 pub fn key_to_jamo(key: &str) -> String {
     key.chars().next().and_then(dubeolsik::key_to_jamo).map(String::from).unwrap_or_default()
+}
+
+/// The jamo or remapped symbol a key types in `layout` (`dubeolsik`,
+/// `sebeolsik-390`, `sebeolsik-final`, `sebeolsik-yetgeul`), or "".
+#[wasm_bindgen(js_name = keyToJamoFor)]
+pub fn key_to_jamo_for(layout: &str, key: &str) -> String {
+    let layout = KeyboardLayout::from_key(layout).unwrap_or_default();
+    key.chars().next().and_then(|c| sebeolsik::key_display(layout, c)).map(String::from).unwrap_or_default()
 }

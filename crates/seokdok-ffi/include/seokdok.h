@@ -45,6 +45,7 @@ int32_t seokdok_mode(Ime *ime);
 void seokdok_set_mode(Ime *ime, int32_t mode);
 void seokdok_mode_control(Ime *ime);
 uint32_t seokdok_key_jamo(uint32_t key);
+uint32_t seokdok_key_jamo_for(const char *layout, uint32_t key);
 bool seokdok_ready(void);
 bool seokdok_hangul_only(void);
 int32_t seokdok_script(void);

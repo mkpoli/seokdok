@@ -1,22 +1,34 @@
 <script>
-  // A 두벌식 keyboard for touch screens and for readers learning the layout.
-  // Each key shows the jamo it types and, in its corner, the one on the other
-  // layer (Shift), drawn larger and darker when it is an old letter (ㆍ ㅿ ㆁ ㆆ ᄼ …).
-  // Every letter key looks the same otherwise. With `map` it is
-  // a picture of the layout only, without an input method behind it.
-  import { keyToJamo } from '../../pkg/seokdok.js'
+  // On-screen keyboard supporting 두벌식 and 세벌식 (3-90, 3-91 최종, 3-93 옛글).
+  // Each key shows the jamo or remapped symbol it types and, in its corner, the
+  // character on the other layer (Shift), drawn larger and darker when it is an
+  // old letter (ㆍ ㅿ ㆁ ㆆ ᄼ …). With `map` it is a picture of the layout only.
+  import { keyToJamo, keyToJamoFor } from '../../pkg/seokdok.js'
   import { t, r, plain } from '../lib/i18n.svelte.js'
 
-  let { ime = null, focus = () => {}, map = false } = $props()
+  let { ime = null, layout = 'dubeolsik', focus = () => {}, map = false } = $props()
   let shift = $state(false)
 
-  const rows = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm']
+  const SHIFT_MAP = {
+    '`': '~', '1': '!', '2': '@', '3': '#', '4': '$', '5': '%', '6': '^', '7': '&', '8': '*', '9': '(', '0': ')', '-': '_', '=': '+',
+    '[': '{', ']': '}', '\\': '|', ';': ':', "'": '"', ',': '<', '.': '>', '/': '?',
+  }
+  const shifted = (k) => SHIFT_MAP[k] ?? k.toUpperCase()
+  const isSebeolsik = $derived(layout !== 'dubeolsik')
+  const rows = $derived(
+    isSebeolsik
+      ? ['`1234567890-=', 'qwertyuiop[]\\', "asdfghjkl;'", 'zxcvbnm,./']
+      : ['qwertyuiop', 'asdfghjkl', 'zxcvbnm']
+  )
   // An initial-only jamo (ᄼ) needs a vowel filler to show on its own.
   const shown = (j) => (/[\u1100-\u115f]/.test(j) ? j + '\u1160' : j)
   const isOld = (j) => /[ㆍㅿㆁㆆ\u1100-\u115f]/.test(j)
   const hangul = $derived(map || ime?.mode === 'hangul')
-  const layer = (k, up) => keyToJamo(up ? k.toUpperCase() : k)
-  const label = (k) => (hangul ? shown(layer(k, shift)) : '') || (shift ? k.toUpperCase() : k)
+  const layer = (k, up) => {
+    const ch = up ? shifted(k) : k
+    return isSebeolsik ? keyToJamoFor(layout, ch) : keyToJamo(ch)
+  }
+  const label = (k) => (hangul ? shown(layer(k, shift)) : '') || (shift ? shifted(k) : k)
   /** The other layer's jamo, when it differs. */
   const hint = (k) => {
     if (!hangul) return ''
@@ -31,10 +43,11 @@
   }
 </script>
 
-<div class="kb card" class:map role="group" aria-label={plain(t().ime.keyboard)}>
+<div class="kb card" class:map class:sebeolsik={isSebeolsik} role="group" aria-label={plain(t().ime.keyboard)}>
   {#each rows as row, r}
-    <div class="row" style:padding-left="{r * 18}px">
-      {#if r === 2}
+    {@const isBottom = r === rows.length - 1}
+    <div class="row" style:padding-left="{isSebeolsik ? 0 : r * 18}px">
+      {#if isBottom}
         {#if map}
           <span class="key wide">⇧</span>
         {:else}
@@ -44,21 +57,21 @@
       {#each row as k}
         {@const h = hint(k)}
         {#if map}
-          <span class="key" title={h ? `Shift+${k.toUpperCase()} → ${h}` : undefined}>
+          <span class="key" title={h ? `Shift+${shifted(k)} → ${h}` : undefined}>
             {#if h}<span class="h" class:old={isOld(h)} lang="ko">{shown(h)}</span>{/if}<span class="j" lang="ko">{label(k)}</span><span class="l">{k}</span>
           </span>
         {:else}
           <button
             class="key"
-            class:hit={ime.lastKey.toLowerCase() === k}
-            onclick={() => press(shift ? k.toUpperCase() : k)}
+            class:hit={ime.lastKey === k || ime.lastKey === shifted(k)}
+            onclick={() => press(shift ? shifted(k) : k)}
             aria-label={label(k)}
           >
             {#if h}<span class="h" class:old={isOld(h)} lang="ko">{shown(h)}</span>{/if}<span class="j" lang="ko">{label(k)}</span><span class="l">{k}</span>
           </button>
         {/if}
       {/each}
-      {#if r === 2 && !map}
+      {#if isBottom && !map}
         <button class="key wide" onclick={() => press('Backspace')} aria-label="Backspace">⌫</button>
       {/if}
     </div>
@@ -142,6 +155,18 @@
   .wide {
     flex-basis: 76px;
     font: 700 14px/1 var(--f-sans);
+  }
+  .sebeolsik .key {
+    flex: 1 1 44px;
+    max-width: 52px;
+  }
+  .sebeolsik .wide {
+    flex: 1.4 1 62px;
+    max-width: 72px;
+  }
+  .sebeolsik .space {
+    flex: 1 1 260px;
+    max-width: 300px;
   }
   .space {
     flex: 1 1 280px;

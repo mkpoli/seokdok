@@ -6,7 +6,7 @@ pub mod conj;
 pub mod custom;
 pub mod jamo;
 pub mod dict;
-pub mod dubeolsik;
+pub mod composer;
 mod old_jamo;
 mod fold;
 mod old_spelling;
@@ -14,3 +14,5 @@ pub mod engine;
 pub mod particles;
 
 pub use engine::{Candidate, Coda, Engine, Fragment, Itda, Options, Segment, Style};
+
+pub use composer::sebeolsik::{self, KeyAction, KeyboardLayout};

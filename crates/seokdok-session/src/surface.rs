@@ -137,6 +137,7 @@ pub fn replays_after_drained_commit(key: Key) -> bool {
     match key {
         Key::Letter { .. } => true,
         Key::Printable(c) => !c.is_ascii_digit(),
+        Key::Physical { logical, .. } => logical.is_none_or(|c| !c.is_ascii_digit()),
         _ => false,
     }
 }

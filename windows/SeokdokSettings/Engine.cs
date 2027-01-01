@@ -80,7 +80,8 @@ internal sealed class Engine
         foreach (var k in keys)
         {
             if (k == ' ') Native.seokdok_key(ime, Native.SpaceKey, ' ', true);
-            else Native.seokdok_key(ime, Native.Letter, k, char.IsAsciiLetterUpper(k));
+            else if (char.IsAsciiLetter(k)) Native.seokdok_key(ime, Native.Letter, k, char.IsAsciiLetterUpper(k));
+            else Native.seokdok_key(ime, Native.Printable, k, false);
         }
     }
 
@@ -135,12 +136,13 @@ internal sealed class Engine
         });
     }
 
-    Typed TypeSample(Sample s) =>
-        Type(s.Keys, s.FollowStartMode ? StartMode() : 0, s.Trigger);
-
-    /// <summary>Read from the file: on this thread a change has reached it before the window hears.</summary>
-    static int StartMode() =>
-        ModeOf(System.Text.Json.Nodes.JsonNode.Parse(Native.ConfigJson())?["input"]?["default_mode"]?.GetValue<string>() ?? "");
+    Typed TypeSample(Sample s)
+    {
+        var cfg = System.Text.Json.Nodes.JsonNode.Parse(Native.ConfigJson());
+        var layout = cfg?["input"]?["keyboard_layout"]?.GetValue<string>() ?? "dubeolsik";
+        var mode = s.FollowStartMode ? ModeOf(cfg?["input"]?["default_mode"]?.GetValue<string>() ?? "") : 0;
+        return Type(s.KeysFor(layout), mode, s.Trigger);
+    }
 
     /// <summary>The window is closing: writes on their way reach the file first.</summary>
     public void Finish()
@@ -158,4 +160,7 @@ internal sealed class Engine
 }
 
 /// <summary>What to type for a preview: the keys, and which key converts them.</summary>
-internal sealed record Sample(string Hangul, string Keys, int Trigger = Native.Convert, bool FollowStartMode = false);
+internal sealed record Sample(string Hangul, string Keys, int Trigger = Native.Convert, bool FollowStartMode = false, string? SebeolsikKeys = null)
+{
+    public string KeysFor(string layout) => SebeolsikKeys is not null && layout != "dubeolsik" ? SebeolsikKeys : Keys;
+}

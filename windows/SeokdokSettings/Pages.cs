@@ -106,13 +106,13 @@ internal sealed class ConversionPage : Page
     public override string Title => L("變換", "Conversion");
     public override string Glyph => "\uE8D2";
 
-    static readonly Sample Sentence = new("선생님께서 공부하셨다", Examples.Keys("script.sino_only"));
-    static readonly Sample Saw = new("봤다", Examples.Keys("ending.drop"));
-    static readonly Sample Be = new("있다", Examples.Keys("itda.yu"));
-    static readonly Sample Eat = new("먹으면", Examples.Keys("final.on"));
-    static readonly Sample Past = new("봤어요", Examples.Keys("carry.on"));
-    static readonly Sample Do = new("하고", Examples.Keys("ha.modern"));
-    static readonly Sample Studied = new("공부했다", Examples.Keys("ha.both"));
+    static readonly Sample Sentence = new("선생님께서 공부하셨다", Examples.Keys("script.sino_only"), SebeolsikKeys: "ntsnrahdzkkcnt kva;bmfne2uf");
+    static readonly Sample Saw = new("봤다", Examples.Keys("ending.drop"), SebeolsikKeys: ";vf2uf");
+    static readonly Sample Be = new("있다", Examples.Keys("itda.yu"), SebeolsikKeys: "jd2uf");
+    static readonly Sample Eat = new("있으면", Examples.Keys("coda.entry"), SebeolsikKeys: "jd2jgies");
+    static readonly Sample Past = new("봤어요", Examples.Keys("carry.on"), SebeolsikKeys: ";vf2jtj4");
+    static readonly Sample Do = new("하고", Examples.Keys("ha.modern"), SebeolsikKeys: "mfkv");
+    static readonly Sample Studied = new("공부했다", Examples.Keys("ha.both"), SebeolsikKeys: "kva;bmr2uf");
 
 
     protected override void Build()
@@ -240,7 +240,28 @@ internal sealed class TypingPage : Page
     public override string Title => L("入力", "Typing");
     public override string Glyph => "\uE70F";
 
-    static readonly Sample Sky = Product.HasKun ? new("하늘을", "gksmfdmf") : new("공부를", "rhdqnfmf");
+    static readonly Sample Sky = Product.HasKun
+        ? new("하늘을", "gksmfdmf", SebeolsikKeys: "mfhgwjgw")
+        : new("공부를", "rhdqnfmf", SebeolsikKeys: "kva;bygw");
+
+    static Sample StartSample()
+    {
+        var sebeolsik = Settings.Str("input.keyboard_layout") != "dubeolsik";
+        var keys = Product.HasKun
+            ? (sebeolsik ? "mfhgw" : "gksmf")
+            : (sebeolsik ? "kva;b" : "rhdqn");
+        return new(keys, keys, FollowStartMode: true);
+    }
+
+    static Sample LayoutSample(string layout)
+    {
+        var sebeolsik = layout != "dubeolsik";
+        var hangul = Product.HasKun ? "하늘을" : "공부를";
+        var keys = Product.HasKun
+            ? (sebeolsik ? "mfhgwjgw" : "gksmfdmf")
+            : (sebeolsik ? "kva;bygw" : "rhdqnfmf");
+        return new($"{hangul} ({keys})", keys);
+    }
 
     protected override void Build()
     {
@@ -262,8 +283,19 @@ internal sealed class TypingPage : Page
             Product.HasKun
                 ? "gksmf → " + Examples.Text("start.seokdok") + " · " + Examples.Text("start.hangul") + " · " + Examples.Text("start.latin")
                 : "rhdqn → " + Examples.Text("start.sino") + " · " + Examples.Text("start.sino.hangul") + " · " + Examples.Text("start.sino.latin"),
-            Choice(labels, at, i => Change(start, Product.HasKun ? new Sample("gksmf", "gksmf", FollowStartMode: true) : new Sample("rhdqn", "rhdqn", FollowStartMode: true), Settings.Patch("input.default_mode", modes[i]))),
+            Choice(labels, at, i => Change(start, StartSample(), Settings.Patch("input.default_mode", modes[i]))),
             "\uE768"));
+
+        string[] kbLayouts = { "dubeolsik", "sebeolsik-390", "sebeolsik-final", "sebeolsik-yetgeul" };
+        var kbLayout = L("鍵盤 配列", "Keyboard layout");
+        Add(Card(
+            kbLayout,
+            L("두벌식과 세벌식 3-90, 최종(3-91), 옛글(3-93) 중 고릅니다.", "Choose between Dubeolsik and Sebeolsik 3-90, Final (3-91), or Yetgeul (3-93)."),
+            null,
+            Choice(new[] { L("두벌식", "Dubeolsik"), L("세벌식 3-90", "Sebeolsik 3-90"), L("세벌식 최종", "Sebeolsik Final"), L("세벌식 옛글", "Sebeolsik Yetgeul") },
+                Math.Max(0, Array.IndexOf(kbLayouts, Settings.Str("input.keyboard_layout"))),
+                i => Change(kbLayout, LayoutSample(kbLayouts[i]), Settings.Patch("input.keyboard_layout", kbLayouts[i]))),
+            "\uE765"));
 
         var space = L("Space로 變換", "Space converts");
         Add(Card(
@@ -329,7 +361,7 @@ internal sealed class TypingPage : Page
             clusters,
             L("ㆍ ㅿ ㆁ ㆆ는 이 設定과 關係無이 Shift로 打ㅂ니다.", "ㆍ ㅿ ㆁ ㆆ are on Shift either way."),
             "ㅅ ㄱ ㅏ → " + Examples.Text("clusters.off") + " · " + Examples.Text("clusters.on"),
-            Toggle(Settings.Bool("input.old_clusters"), on => Change(clusters, new Sample("ㅅ ㄱ ㅏ", Examples.Keys("clusters.on")), Settings.Patch("input.old_clusters", on))));
+            Toggle(Settings.Bool("input.old_clusters"), on => Change(clusters, new Sample("ㅅ ㄱ ㅏ", Examples.Keys("clusters.on"), SebeolsikKeys: "nkf"), Settings.Patch("input.old_clusters", on))));
 
         yield return Composition();
     }

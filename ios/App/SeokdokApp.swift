@@ -325,6 +325,7 @@ private struct ConversionPage: View {
 
 private struct TypingPage: View {
     @AppStorage("defaultMode", store: Settings.store) private var defaultMode = "seokdok"
+    @AppStorage("keyboardLayout", store: Settings.store) private var keyboardLayout = "dubeolsik"
     @AppStorage("spaceConverts", store: Settings.store) private var spaceConverts = true
     @AppStorage("oldClusters", store: Settings.store) private var oldClusters = false
     @AppStorage("learn", store: Settings.store) private var learn = true
@@ -342,6 +343,16 @@ private struct TypingPage: View {
                     ("seokdok", L("韓㐎, 變換함", "Hangul, converted")),
                     ("hangul", L("韓㐎, 變換 無이", "Hangul, no conversion")),
                     ("latin", L("英字", "English letters")),
+                ])
+            }
+
+            let layoutName = L("鍵盤 配列", "Keyboard layout")
+            SettingGroup(name: layoutName) {
+                Choices(name: layoutName, selection: $keyboardLayout, options: [
+                    ("dubeolsik", L("두벌식", "Dubeolsik")),
+                    ("sebeolsik-390", L("세벌식 3-90", "Sebeolsik 3-90")),
+                    ("sebeolsik-final", L("세벌식 최종 (3-91)", "Sebeolsik Final (3-91)")),
+                    ("sebeolsik-yetgeul", L("세벌식 옛글 (3-93)", "Sebeolsik Yetgeul (3-93)")),
                 ])
             }
 
@@ -431,6 +442,7 @@ enum Settings {
         let toml = """
         [input]
         default_mode = "\(text("defaultMode", "seokdok"))"
+        keyboard_layout = "\(text("keyboardLayout", "dubeolsik"))"
         space_converts = \(bool("spaceConverts", true))
         candidate_layout = "vertical"
         old_clusters = \(bool("oldClusters", false))

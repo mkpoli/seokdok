@@ -1,61 +1,61 @@
 {
-  "version": "0.2.0",
+  "version": "0.3.0",
   "windows": {
-    "file": "seokdok-0.2.0-x86_64-windows-setup.exe",
-    "size": 24851201
-  },
-  "windowsArm64": {
-    "file": "seokdok-0.2.0-arm64-windows-setup.exe",
-    "size": 25681421
+    "file": "seokdok-0.3.0-x86_64-windows-setup.exe",
+    "size": 24889031
   },
   "linux": {
-    "file": "seokdok-0.2.0-x86_64-linux-fcitx5.tar.gz",
-    "size": 8484318
-  },
-  "linuxArm64": {
-    "file": "seokdok-0.2.0-aarch64-linux-fcitx5.tar.gz",
-    "size": 8338036
+    "file": "seokdok-0.3.0-x86_64-linux-fcitx5.tar.gz",
+    "size": 8518111
   },
   "android": {
-    "file": "seokdok-0.2.0-android.apk",
-    "size": 17761420
+    "file": "seokdok-0.3.0-android.apk",
+    "size": 17933940
   },
   "macos": {
-    "file": "seokdok-0.2.0-macos.zip",
-    "size": 8805808
+    "file": "seokdok-0.3.0-macos.zip",
+    "size": 8841498
   },
   "ios": {
-    "file": "seokdok-0.2.0-ios-unsigned.ipa",
-    "size": 8407134
+    "file": "seokdok-0.3.0-ios-unsigned.ipa",
+    "size": 8432214
   },
   "eumdok": {
     "windows": {
-      "file": "eumdok-0.2.0-x86_64-windows-setup.exe",
-      "size": 24770432
-    },
-    "windowsArm64": {
-      "file": "eumdok-0.2.0-arm64-windows-setup.exe",
-      "size": 25579391
+      "file": "eumdok-0.3.0-x86_64-windows-setup.exe",
+      "size": 24825124
     },
     "linux": {
-      "file": "eumdok-0.2.0-x86_64-linux-fcitx5.tar.gz",
-      "size": 8484856
-    },
-    "linuxArm64": {
-      "file": "eumdok-0.2.0-aarch64-linux-fcitx5.tar.gz",
-      "size": 8339389
+      "file": "eumdok-0.3.0-x86_64-linux-fcitx5.tar.gz",
+      "size": 8519888
     },
     "android": {
-      "file": "eumdok-0.2.0-android.apk",
-      "size": 17766812
+      "file": "eumdok-0.3.0-android.apk",
+      "size": 17950964
     },
     "macos": {
-      "file": "eumdok-0.2.0-macos.zip",
-      "size": 8742903
+      "file": "eumdok-0.3.0-macos.zip",
+      "size": 8779383
     },
     "ios": {
-      "file": "eumdok-0.2.0-ios-unsigned.ipa",
-      "size": 8327302
+      "file": "eumdok-0.3.0-ios-unsigned.ipa",
+      "size": 8352391
+    },
+    "windowsArm64": {
+      "file": "eumdok-0.3.0-arm64-windows-setup.exe",
+      "size": 25663162
+    },
+    "linuxArm64": {
+      "file": "eumdok-0.3.0-aarch64-linux-fcitx5.tar.gz",
+      "size": 8371266
     }
+  },
+  "windowsArm64": {
+    "file": "seokdok-0.3.0-arm64-windows-setup.exe",
+    "size": 25725463
+  },
+  "linuxArm64": {
+    "file": "seokdok-0.3.0-aarch64-linux-fcitx5.tar.gz",
+    "size": 8370146
   }
 }

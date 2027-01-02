@@ -141,20 +141,20 @@
     <label class="pick">
       <span class="label">{@html r(d.filter)}</span>
       <select class="ui-select" data-shape="pill" value={file} onchange={(e) => choose(e.currentTarget.value)}>
-        <option value="">{plain(d.all)} ({fmt(shown)})</option>
+        <option value="">{plain(d.all)}{#if ready} ({fmt(shown)}){/if}</option>
         {#each FILES as f (f.stem)}
-          <option value={f.stem}>{plain(name(f.stem))} · {f.stem} ({fmt(counts[f.stem] ?? 0)})</option>
+          <option value={f.stem}>{plain(name(f.stem))} · {f.stem}{#if ready} ({fmt(counts[f.stem] ?? 0)}){/if}</option>
         {/each}
       </select>
     </label>
 
     <div class="chips" role="group" aria-label={plain(d.filter)}>
-      <button class="chip" aria-pressed={!file} onclick={() => choose('')}>{@html r(d.all)} <small>{fmt(shown)}</small></button>
+      <button class="chip" aria-pressed={!file} onclick={() => choose('')}>{@html r(d.all)}{#if ready} <small>{fmt(shown)}</small>{/if}</button>
       {#each FILES as f (f.stem)}
         <button class="chip" aria-pressed={file === f.stem} onclick={() => choose(f.stem)}>
           {@html r(name(f.stem))}
           <code>{f.stem}</code>
-          <small>{fmt(counts[f.stem] ?? 0)}</small>
+          {#if ready}<small>{fmt(counts[f.stem] ?? 0)}</small>{/if}
         </button>
       {/each}
     </div>

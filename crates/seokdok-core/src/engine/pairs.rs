@@ -125,8 +125,11 @@ fn to_front(list: &mut [Candidate], fits: impl Fn(&str) -> bool) {
 
 /// Puts the spelling a pair asks for first on both sides. The noun's reading
 /// may lie past the end of a short list, so it joins the list if it is missing.
-fn apply(word: &str, next: &str, left: &mut Vec<Candidate>, right: &mut Vec<Candidate>) {
+/// Returns `true` when `next` was promoted as a numeral-counted classifier.
+fn apply(word: &str, next: &str, left: &mut Vec<Candidate>, right: &mut Vec<Candidate>, left_counted: bool) -> bool {
+    let mut next_counted = false;
     if let Some((hanja, spelled)) = counted(word, next) {
+        next_counted = true;
         for (list, text, reading) in [(&mut *left, hanja.to_string(), word), (&mut *right, spelled, next)] {
             if !list.iter().any(|c| c.text == text) {
                 let note = format!("{text} {reading}");
@@ -134,6 +137,9 @@ fn apply(word: &str, next: &str, left: &mut Vec<Candidate>, right: &mut Vec<Cand
             }
             to_front(list, |t| t == text);
         }
+    }
+    if left_counted {
+        return next_counted;
     }
     let note = right.first().map_or(String::new(), |c| c.note.clone());
     for (rest, p) in rows(word, &note) {
@@ -149,6 +155,7 @@ fn apply(word: &str, next: &str, left: &mut Vec<Candidate>, right: &mut Vec<Cand
             to_front(right, |t| t.starts_with(p.verb_opens));
         }
     }
+    next_counted
 }
 
 fn blank(text: &str) -> bool {
@@ -156,28 +163,40 @@ fn blank(text: &str) -> bool {
 }
 
 /// Applies the pairs to segments of a whole input.
-pub(super) fn apply_to_segments(segs: &mut [Segment]) {
+pub(super) fn apply_to_segments(segs: &mut [Segment], sino_only: bool) {
+    if sino_only {
+        return;
+    }
     for seg in segs.iter_mut() {
         place_numeral(&seg.reading, &mut seg.candidates);
     }
+    let mut counted_pos = vec![false; segs.len()];
     for i in 2..segs.len() {
         if blank(&segs[i - 1].reading) {
             let (word, next) = (segs[i - 2].reading.clone(), segs[i].reading.clone());
             let (head, tail) = segs.split_at_mut(i);
-            apply(&word, &next, &mut head[i - 2].candidates, &mut tail[0].candidates);
+            if apply(&word, &next, &mut head[i - 2].candidates, &mut tail[0].candidates, counted_pos[i - 2]) {
+                counted_pos[i] = true;
+            }
         }
     }
 }
 
 /// The same for whole words, one candidate list per run.
-pub(super) fn apply_to_runs(runs: &[String], lists: &mut [Vec<Candidate>]) {
+pub(super) fn apply_to_runs(runs: &[String], lists: &mut [Vec<Candidate>], sino_only: bool) {
+    if sino_only {
+        return;
+    }
     for (run, list) in runs.iter().zip(lists.iter_mut()) {
         place_numeral(run, list);
     }
+    let mut counted_pos = vec![false; runs.len()];
     for i in 2..runs.len() {
         if blank(&runs[i - 1]) {
             let (head, tail) = lists.split_at_mut(i);
-            apply(&runs[i - 2], &runs[i], &mut head[i - 2], &mut tail[0]);
+            if apply(&runs[i - 2], &runs[i], &mut head[i - 2], &mut tail[0], counted_pos[i - 2]) {
+                counted_pos[i] = true;
+            }
         }
     }
 }

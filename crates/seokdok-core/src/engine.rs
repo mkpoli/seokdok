@@ -1157,6 +1157,7 @@ impl Engine {
         if !around.bound_next {
             self.prefer_whole_noun(comps, &mut edges);
         }
+        self.yield_unattested_bound(comps, &mut edges);
         self.prefer_written_h(&mut edges);
         self.keep_ending_jido(comps, &mut edges);
         self.prefer_editorial_word(comps, &mut edges);
@@ -1417,20 +1418,20 @@ impl Engine {
                 _ => None,
             })
             .fold(f32::INFINITY, f32::min);
-        let hanja_word_cost = if self.options.sino_only {
-            f32::INFINITY
+        let editorial_hanja_particles: Vec<Option<u16>> = if self.options.sino_only {
+            Vec::new()
         } else {
             edges
                 .iter()
                 .filter(|e| e.start == 0 && e.end == n)
                 .filter_map(|e| match e.kind {
-                    Kind::Nominal { entry, particle: None } => {
+                    Kind::Nominal { entry, particle } => {
                         let nat = &self.natives[entry as usize];
-                        (nat.source == Source::Editorial && !nat.hanja.is_empty() && nat.tail == Tail::None).then_some(e.cost)
+                        (nat.source == Source::Editorial && !nat.hanja.is_empty() && nat.tail == Tail::None).then_some(particle)
                     }
                     _ => None,
                 })
-                .fold(f32::INFINITY, f32::min)
+                .collect()
         };
         for e in edges.iter_mut().filter(|e| e.start == 0 && e.end == n) {
             match e.kind {
@@ -1440,15 +1441,47 @@ impl Engine {
                         e.cost += EDITORIAL_WORD_MARGIN;
                     }
                 }
-                // In 釋讀 mode, a full-Hanja editorial 訓讀 entry (二套式, 三套式)
-                // beats a mixed Hangul+Hanja editorial-sino spelling (두벌式, 세벌式),
-                // which stays first in 音讀 (`sino_only`) mode.
-                Kind::Sino { entry, particle: None } if hanja_word_cost.is_finite() => {
+                // In 釋讀 mode, a full-Hanja editorial 訓讀 entry (二套式, 三套式,
+                // with or without a particle) beats a mixed Hangul+Hanja editorial-sino
+                // spelling (두벌式, 세벌式), which stays first in 音讀 (`sino_only`) mode.
+                Kind::Sino { entry, particle } if editorial_hanja_particles.contains(&particle) => {
                     if self.sinos.hanja(entry as usize).chars().any(is_syllable) {
                         e.cost += EDITORIAL_WORD_MARGIN;
                     }
                 }
                 _ => {}
+            }
+        }
+    }
+
+    /// An unattested bound classifier (벌 套, 포기 株, 모금 口), alone or with
+    /// a particle, yields to a standalone noun or Sino-Korean word with the same
+    /// particle; numeral context promotes the classifier sense via `pairs.rs`.
+    fn yield_unattested_bound(&self, comps: &[char], edges: &mut [Edge]) {
+        let n = comps.len();
+        let standalone_particles: Vec<Option<u16>> = edges
+            .iter()
+            .filter(|e| e.start == 0 && e.end == n)
+            .filter_map(|e| match e.kind {
+                Kind::Nominal { entry, particle } => {
+                    let nat = &self.natives[entry as usize];
+                    (nat.pos != Pos::Bound && matches!(nat.source, Source::Community | Source::Corpus | Source::Editorial)).then_some(particle)
+                }
+                Kind::Sino { entry, particle } => {
+                    (self.sinos.reading(entry as usize).chars().count() >= 2 && self.sinos.cost(entry as usize) < 4.5).then_some(particle)
+                }
+                _ => None,
+            })
+            .collect();
+        if standalone_particles.is_empty() {
+            return;
+        }
+        for e in edges.iter_mut().filter(|e| e.start == 0 && e.end == n) {
+            if let Kind::Nominal { entry, particle } = e.kind {
+                let nat = &self.natives[entry as usize];
+                if nat.pos == Pos::Bound && nat.count == 0 && standalone_particles.contains(&particle) {
+                    e.cost += 1.1;
+                }
             }
         }
     }
@@ -1685,14 +1718,6 @@ impl Engine {
             };
             if penalise {
                 e.cost += WHOLE_NOUN_PENALTY;
-            } else if let Kind::Nominal { entry, particle: None } = e.kind {
-                // An unattested bound classifier (벌 套, 포기 株, 모금 口) stays
-                // behind an existing standalone noun or Sino-Korean word when typed
-                // alone, while numeral context promotes it via `pairs.rs`.
-                let nat = &self.natives[entry as usize];
-                if nat.pos == Pos::Bound && nat.count == 0 && (lexical_cost.is_finite() || any_sino_cost.is_finite()) {
-                    e.cost += 1.1;
-                }
             }
         }
     }
@@ -2516,7 +2541,7 @@ impl Engine {
             }
         }
         let texts: Vec<String> = pieces.iter().map(|(_, run)| run.clone()).collect();
-        pairs::apply_to_runs(&texts, &mut per_run);
+        pairs::apply_to_runs(&texts, &mut per_run, self.options.sino_only);
         let k = per_run.iter().map(|r| r.len()).max().unwrap_or(0);
         let mut out: Vec<Candidate> = Vec::new();
         for i in 0..k {
@@ -2572,7 +2597,7 @@ impl Engine {
                 out.push(Segment { reading: run.clone(), candidates: vec![Candidate { text: run, note: String::new() }] });
             }
         }
-        pairs::apply_to_segments(&mut out);
+        pairs::apply_to_segments(&mut out, self.options.sino_only);
         out
     }
 }

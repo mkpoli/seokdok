@@ -465,6 +465,9 @@ fn beol_classifier_and_keyboard_layouts() {
         ("두벌식 자판", "二套式 字板"),
         ("세벌식 자판", "三套式 字板"),
         ("세벌식 최종", "三套式 最終"),
+        ("두벌식을", "二套式을"),
+        ("세벌식으로", "三套式으로"),
+        ("옷 한 벌을 받다", "衣 一 套을 受다"),
     ]);
     // Unrelated senses and isolated 벌 stay intact.
     first(&[
@@ -485,7 +488,10 @@ fn beol_classifier_and_keyboard_layouts() {
     .expect("dict")
     .0;
     assert_eq!(sino.convert("두벌식")[0].text, "두벌式");
+    assert_eq!(sino.convert("두벌식을")[0].text, "두벌式을");
     assert_eq!(sino.convert("세벌식")[0].text, "세벌式");
+    assert_eq!(sino.convert("한 벌")[0].text, "한 벌");
+    assert_eq!(sino.convert("한 켤레")[0].text, "한 켤레");
 }
 
 #[test]
@@ -509,9 +515,11 @@ fn se_numeral_and_audited_classifiers() {
         ("한 포기", "一 株"),
         ("세 포기", "三 株"),
         ("포기", "抛棄"),
+        ("포기를", "抛棄를"),
         ("한 모금", "一 口"),
         ("세 모금", "三 口"),
         ("모금", "募金"),
+        ("모금을", "募金을"),
         ("한 군데", "一 處"),
         ("세 군데", "三 處"),
         ("군데", "處"),

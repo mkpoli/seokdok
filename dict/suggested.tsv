@@ -7933,6 +7933,8 @@ lemma	written	pos	class	source	count	note
 위키	維基	noun		suggested		meaning of the loanword, as Chinese or Japanese write it
 사이트	網站	noun		suggested		meaning of the loanword, as Chinese or Japanese write it
 사이트	站	noun		suggested		meaning of the loanword, as Chinese or Japanese write it
+사이트	站點	noun		suggested		meaning of the loanword, as Chinese or Japanese write it
+웹사이트	網站	noun		suggested		meaning of the loanword, as Chinese or Japanese write it
 링크	連結	noun		suggested	4	meaning of the loanword, as Chinese or Japanese write it
 링크	鏈接	noun		suggested		meaning of the loanword, as Chinese or Japanese write it
 인터넷	網	noun		suggested		meaning of the loanword, as Chinese or Japanese write it
@@ -7975,7 +7977,9 @@ lemma	written	pos	class	source	count	note
 커피	珈琲	noun		suggested	2	meaning of the loanword, as Chinese or Japanese write it
 커피	咖啡	noun		suggested	1	meaning of the loanword, as Chinese or Japanese write it
 코드	符號	noun		suggested	8	meaning of the loanword, as Chinese or Japanese write it
+코드	碼	noun		suggested		meaning of the loanword, as Chinese or Japanese write it
 코드	代碼	noun		suggested		meaning of the loanword, as Chinese or Japanese write it
+키	鍵	noun		suggested		keyboard key sense of the loanword, as Chinese or Japanese write it
 아이디어	着想	noun		suggested		meaning of the loanword, as Chinese or Japanese write it
 아이디어	發想	noun		suggested		meaning of the loanword, as Chinese or Japanese write it
 그룹	群	noun		suggested		meaning of the loanword, as Chinese or Japanese write it

@@ -250,7 +250,10 @@ fn map_final(c: char) -> Option<MappedKey> {
         '(' => MappedKey::Literal('\''),
         ')' => MappedKey::Literal('~'),
         '*' => MappedKey::Literal('\u{201D}'),  // ”
+        '+' => MappedKey::Literal('+'),
+        ',' => MappedKey::Literal(','),
         '-' => MappedKey::Literal(')'),
+        '.' => MappedKey::Literal('.'),
         '/' => MappedKey::Jung('\u{1169}'),     // ᅩ
         '0' => MappedKey::Cho('\u{110F}'),      // ᄏ
         '1' => MappedKey::Jong('\u{11C2}'),     // ᇂ

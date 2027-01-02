@@ -349,3 +349,26 @@ lemma	written	pos	class	source	count	note
 것	件ㅅ	bound		editorial	5	the chat writes 件ㅅ for 것 (5× in Nov 2026)
 보충하다	補充하다	verb		editorial		the chat writes 補充ᄒᆞ였어요; ahead of the Japanese-linked 替다, 代다, 換다
 사라지다	消라지다	verb		editorial	9	The chat writes 消라지-: 消라진, 消라졌네요, 消라져去고 (釋讀會 chat; 아니, 2026-11-06)
+세	三	det		editorial		native numeral determiner 'three'; 勞動夜學讀本 1908 (三(셰)가지), 重刊老乞大諺解 1795 (세오리길 = 三條路)
+벌	套	bound		editorial		classifier for sets/outfits; 重刊老乞大諺解 1795 (下 47a, 페이지:重刊老乞大諺解 002.pdf/97): 每日脫套換套 / 每日 ᄒᆞᆫ ᄇᆞᆯ 벗고 ᄒᆞᆫ ᄇᆞᆯ 밧고ᄂᆞ니; 老乞大諺解 1670 (下 45a)
+한벌식	一套式	noun		editorial		modern extension of 한 一 + 벌 套 + 식 式 for 釋讀
+두벌식	二套式	noun		editorial		modern extension of 두 二 + 벌 套 + 식 式 for 釋讀 (音讀 preserves 두벌式 in editorial-sino.tsv)
+세벌식	三套式	noun		editorial		modern extension of 세 三 + 벌 套 + 식 式 for 釋讀 (音讀 preserves 세벌式 in editorial-sino.tsv; cf. Fcitx5 Hangul 三套式古文)
+네벌식	四套式	noun		editorial		modern extension of 네 四 + 벌 套 + 식 式 for 釋讀
+반벌식	半套式	noun		editorial		modern extension of 반 半 + 벌 套 + 식 式 for 釋讀
+켤레	雙	bound		editorial		classifier for pairs (shoes, socks, gloves); ahead of weak JMdict 番
+켤레	對	bound		editorial		alternative Hanja for classifier 켤레 (pair)
+포기	株	bound		editorial		classifier for plants/cabbages (배추 한 포기); distinguishes native classifier from Sino-Korean 抛棄
+모금	口	bound		editorial		classifier for sips/gulps/puffs (물 한 모금); distinguishes native classifier from Sino-Korean 募金
+군데	處	bound		editorial		bound noun/classifier for places (한 군데, 여러 군데); same meaning as 곳 處 and 데 處
+무더기	堆	noun		editorial		pile, heap; 譯語類解 1690 (페이지:譯語類解 古 3912-5-v.1-2 GR32256 00 0001.pdf/17): 土堆 ᄒᆞᆰ무디; ahead of weak JMdict 株
+토막	段	noun		editorial		piece, segment, chunk; ahead of JMdict homograph 駒
+토막	截	noun		editorial		alternative Hanja for cut piece/segment 토막
+다발	束	noun		editorial		bundle, bunch (꽃 한 다발); ahead of 把 and weak JMdict 房
+겹	重	noun		editorial		layer, fold (한 겹, 두 겹); ahead of 겹다 (過)
+줌	握	bound		editorial		handful (흙 한 줌); 倭語類解 18C (페이지:倭語類解.djvu/114): 一握
+줌	抄	bound		editorial		handful; 譯語類解 1690 (페이지:譯語類解 古 3912-5-v.1-2 GR32256 00 0001.pdf/130): 一抄 ᄒᆞᆫ줌
+뼘	坼	bound		editorial		handspan; 譯語類解 1690 (페이지:譯語類解 古 3912-5-v.1-2 GR32256 00 0001.pdf/130): 一坼 ᄒᆞᆫ뽐
+지난번	前番	noun		editorial		last time; parallel to 지난주 前週 and 지난달 前月
+한마디	一言	noun		editorial		a brief remark/word (한 一 + 마디)
+한마디	一節	noun		editorial		alternative Hanja for 한마디 (한 一 + 마디 節)

@@ -446,6 +446,129 @@ fn a_listed_word_beats_a_prefix() {
 }
 
 #[test]
+fn beol_classifier_and_keyboard_layouts() {
+    // Classifier sense 套 after native numerals and in layout compounds.
+    first(&[
+        ("한 벌", "一 套"),
+        ("두 벌", "二 套"),
+        ("세 벌", "三 套"),
+        ("네 벌", "四 套"),
+        ("옷 한 벌", "衣 一 套"),
+        ("양복 두 벌", "洋服 二 套"),
+        ("수저 한 벌", "柶 一 套"),
+        ("그릇 세 벌", "器 三 套"),
+        ("한벌식", "一套式"),
+        ("두벌식", "二套式"),
+        ("세벌식", "三套式"),
+        ("네벌식", "四套式"),
+        ("반벌식", "半套式"),
+        ("두벌식 자판", "二套式 字板"),
+        ("세벌식 자판", "三套式 字板"),
+        ("세벌식 최종", "三套式 最終"),
+    ]);
+    // Unrelated senses and isolated 벌 stay intact.
+    first(&[
+        ("벌", "벌"),
+        ("꿀벌", "蜜蜂"),
+        ("벌집", "蜂巢"),
+        ("벌에 쏘이다", "蜂에 射이다"),
+        ("벌을 받다", "罰을 受다"),
+        ("돈을 벌다", "錢을 得다"),
+        ("갯벌", "갯벌"),
+    ]);
+    offers(&[("벌", "套"), ("벌", "蜂"), ("두벌식", "두벌式"), ("세벌식", "세벌式")]);
+    // 音讀 (sino_only) preserves 두벌式 and 세벌式.
+    let sino = Engine::from_dir(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dict"),
+        Options { sino_only: true, ..Options::default() },
+    )
+    .expect("dict")
+    .0;
+    assert_eq!(sino.convert("두벌식")[0].text, "두벌式");
+    assert_eq!(sino.convert("세벌식")[0].text, "세벌式");
+}
+
+#[test]
+fn se_numeral_and_audited_classifiers() {
+    // 세 → 三 in numeral contexts and compounds without breaking Sino-Korean 세.
+    first(&[
+        ("세", "三"),
+        ("세번", "三番"),
+        ("세상", "世上"),
+        ("세계", "世界"),
+        ("세기", "世紀"),
+        ("세금", "稅金"),
+        ("세수", "洗手"),
+        ("세요", "強요"),
+    ]);
+    // Classifiers and bound nouns audited for sense coverage.
+    first(&[
+        ("한 켤레", "一 雙"),
+        ("두 켤레", "二 雙"),
+        ("세 켤레", "三 雙"),
+        ("한 포기", "一 株"),
+        ("세 포기", "三 株"),
+        ("포기", "抛棄"),
+        ("한 모금", "一 口"),
+        ("세 모금", "三 口"),
+        ("모금", "募金"),
+        ("한 군데", "一 處"),
+        ("세 군데", "三 處"),
+        ("군데", "處"),
+        ("한 겹", "一 重"),
+        ("겹", "重"),
+        ("한 줌", "一 握"),
+        ("한 뼘", "一 坼"),
+        ("무더기", "堆"),
+        ("토막", "段"),
+        ("다발", "束"),
+        ("한 그루", "一 株"),
+        ("한 송이", "一 朵"),
+        ("한 술", "一 匙"),
+        ("한 알", "一 粒"),
+        ("한 올", "一 條"),
+        ("한 줄", "一 行"),
+        ("한 편", "一 篇"),
+        ("지난번", "前番"),
+        ("한마디", "一言"),
+    ]);
+    offers(&[("포기", "株"), ("모금", "口"), ("켤레", "對"), ("토막", "截"), ("줌", "抄"), ("한마디", "一節")]);
+}
+
+#[test]
+fn code_and_key_offer_hanja_behind_hangul() {
+    // 코드 stays Hangul first as a loanword and offers 碼 and 代碼 (plus existing 符號).
+    first(&[("코드", "코드"), ("코드를", "코드를"), ("키", "키"), ("키를", "키를"), ("단축키", "短縮키"), ("웹사이트", "웹사이트"), ("웹사이트를", "웹사이트를"), ("사이트", "사이트")]);
+    offers(&[
+        ("코드", "碼"),
+        ("코드", "代碼"),
+        ("코드를", "碼를"),
+        ("코드를", "代碼를"),
+        ("키", "鍵"),
+        ("키", "丈"),
+        ("키", "身長"),
+        ("키", "箕"),
+        ("키", "舵"),
+        ("키를", "鍵를"),
+        ("단축키", "短縮鍵"),
+        ("웹사이트", "網站"),
+        ("웹사이트를", "網站를"),
+        ("사이트", "網站"),
+        ("사이트", "站點"),
+    ]);
+    // 音讀 (sino_only) keeps 코드, 키, and 웹사이트 in Hangul.
+    let sino = Engine::from_dir(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dict"),
+        Options { sino_only: true, ..Options::default() },
+    )
+    .expect("dict")
+    .0;
+    assert_eq!(sino.convert("코드")[0].text, "코드");
+    assert_eq!(sino.convert("키")[0].text, "키");
+    assert_eq!(sino.convert("웹사이트")[0].text, "웹사이트");
+}
+
+#[test]
 fn sino_words_beat_run_on_verb_tails() {
     first(&[
         ("실수", "失手"),
